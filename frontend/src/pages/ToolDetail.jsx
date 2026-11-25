@@ -246,8 +246,8 @@ export default function ToolDetail({ initialRunnerOpen = false }) {
               </button>
 
               <div className="flex items-center gap-2">
-                <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-violet-950/40 border border-violet-500/30 text-[11px] font-mono text-violet-300 shadow-[0_0_12px_rgba(139,92,246,0.2)]">
-                  <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 shadow-[0_0_6px_#10B981] animate-pulse"></span>
+                <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-white/[0.05] border border-white/10 text-[11px] font-mono text-zinc-300">
+                  <span className="w-1.5 h-1.5 rounded-full bg-zinc-300"></span>
                   Execution Workspace Mode
                 </span>
               </div>
@@ -273,8 +273,8 @@ export default function ToolDetail({ initialRunnerOpen = false }) {
               </Link>
 
               <div className="flex items-center gap-2">
-                <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[#0A0A10] border border-emerald-500/30 text-[11px] font-mono text-emerald-300 shadow-[0_0_10px_rgba(16,185,129,0.15)]">
-                  <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 shadow-[0_0_6px_#10B981]"></span>
+                <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[#101012] border border-white/10 text-[11px] font-mono text-zinc-300">
+                  <span className="w-1.5 h-1.5 rounded-full bg-zinc-300"></span>
                   Verified Schema Runtime
                 </span>
               </div>
@@ -285,25 +285,25 @@ export default function ToolDetail({ initialRunnerOpen = false }) {
               {/* Left Column (2 Cols): Identity, Overview, Schema, Output Preview, Reviews */}
               <div className="lg:col-span-2 space-y-6">
             {/* 1. Tool Identity Card */}
-            <div className="card-spotlight p-6 sm:p-7 rounded-2xl bg-[#0A0A12]/80 backdrop-blur-xl border border-white/[0.08] relative shadow-[0_0_35px_rgba(0,0,0,0.5)]">
+            <div className="card-spotlight p-6 sm:p-7 rounded-2xl bg-[#101012] border border-white/[0.08] relative shadow-[0_0_35px_rgba(0,0,0,0.5)]">
               <div className="flex flex-col sm:flex-row items-start gap-5">
                 {/* Thumbnail / Icon Container */}
-                <div className="w-16 h-16 sm:w-20 sm:h-20 rounded-2xl bg-gradient-to-tr from-violet-600/25 to-indigo-600/20 border border-violet-500/30 flex items-center justify-center shrink-0 overflow-hidden shadow-[0_0_20px_rgba(139,92,246,0.25)]">
+                <div className="w-16 h-16 sm:w-20 sm:h-20 rounded-2xl bg-white/[0.05] border border-white/15 flex items-center justify-center shrink-0 overflow-hidden shadow-md">
                   {tool.thumbnail_url ? (
                     <img src={tool.thumbnail_url} className="w-full h-full object-cover" alt={tool.name} />
                   ) : (
-                    <Zap size={32} className="text-violet-300 drop-shadow-[0_0_8px_rgba(139,92,246,0.6)]" />
+                    <Zap size={32} className="text-zinc-200" />
                   )}
                 </div>
 
                 {/* Identity Metadata */}
                 <div className="flex-1 min-w-0">
                   <div className="flex items-center gap-2.5 flex-wrap">
-                    <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-transparent bg-clip-text bg-gradient-to-r from-white via-zinc-100 to-violet-200">
+                    <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-white">
                       {tool.name}
                     </h1>
                     {tool.is_featured && (
-                      <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-semibold tracking-wider uppercase bg-gradient-to-r from-amber-500/20 to-violet-500/20 text-amber-300 border border-amber-500/40 shadow-[0_0_12px_rgba(245,158,11,0.25)]">
+                      <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-semibold tracking-wider uppercase bg-zinc-800 text-zinc-200 border border-white/20 shadow-sm">
                         <Star size={10} className="fill-amber-400 text-amber-400" /> Featured
                       </span>
                     )}
@@ -314,12 +314,12 @@ export default function ToolDetail({ initialRunnerOpen = false }) {
                   </p>
 
                   <div className="flex flex-wrap items-center gap-3 mt-4 text-xs">
-                    <Badge variant="violet" size="sm">
+                    <Badge variant="brand" size="sm">
                       {tool.category?.name || 'General'}
                     </Badge>
                     <span className="text-zinc-600">•</span>
                     <span className="text-zinc-400 font-mono text-[11px]">
-                      by <strong className="text-violet-300">@{tool.creator?.username || 'creator'}</strong>
+                      by <strong className="text-zinc-200">@{tool.creator?.username || 'creator'}</strong>
                     </span>
                     <span className="text-zinc-600">•</span>
                     <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-white/[0.04] border border-white/10 text-zinc-300 font-mono text-[11px]">
@@ -332,20 +332,20 @@ export default function ToolDetail({ initialRunnerOpen = false }) {
 
               {/* Identity Telemetry Strip */}
               <div className="grid grid-cols-3 gap-3 pt-6 mt-6 border-t border-white/[0.08]">
-                <div className="p-3 rounded-xl bg-[#101018]/80 border border-white/[0.06] text-center hover:border-amber-500/30 transition-colors">
+                <div className="p-3 rounded-xl bg-[#161618] border border-white/[0.06] text-center hover:border-white/20 transition-colors">
                   <p className="text-[11px] text-zinc-400 font-medium">Rating</p>
                   <p className="text-sm font-semibold text-[#FAFAFA] mt-0.5 flex items-center justify-center gap-1">
-                    <Star size={12} className="text-amber-400 fill-amber-400 drop-shadow-[0_0_4px_rgba(245,158,11,0.6)]" />
+                    <Star size={12} className="text-amber-400 fill-amber-400" />
                     <span>{Number(tool.avg_rating || 0).toFixed(1)}</span>
                   </p>
                 </div>
-                <div className="p-3 rounded-xl bg-[#101018]/80 border border-white/[0.06] text-center hover:border-violet-500/30 transition-colors">
+                <div className="p-3 rounded-xl bg-[#161618] border border-white/[0.06] text-center hover:border-white/20 transition-colors">
                   <p className="text-[11px] text-zinc-400 font-medium">Executions</p>
-                  <p className="text-sm font-semibold text-violet-300 mt-0.5 font-mono">
+                  <p className="text-sm font-semibold text-zinc-200 mt-0.5 font-mono">
                     {formatCount(tool.run_count)}
                   </p>
                 </div>
-                <div className="p-3 rounded-xl bg-[#101018]/80 border border-white/[0.06] text-center hover:border-white/20 transition-colors">
+                <div className="p-3 rounded-xl bg-[#161618] border border-white/[0.06] text-center hover:border-white/20 transition-colors">
                   <p className="text-[11px] text-zinc-400 font-medium">Community Reviews</p>
                   <p className="text-sm font-semibold text-zinc-200 mt-0.5 font-mono">
                     {tool.review_count ?? 0}
@@ -355,9 +355,9 @@ export default function ToolDetail({ initialRunnerOpen = false }) {
             </div>
 
             {/* 2. Tool Overview & Capabilities */}
-            <div className="card-spotlight p-6 rounded-2xl bg-[#0A0A12]/80 backdrop-blur-xl border border-white/[0.08] space-y-3 shadow-[0_0_30px_rgba(0,0,0,0.4)]">
+            <div className="card-spotlight p-6 rounded-2xl bg-[#101012] border border-white/[0.08] space-y-3 shadow-[0_0_30px_rgba(0,0,0,0.4)]">
               <h2 className="text-xs font-semibold text-zinc-400 uppercase tracking-wider flex items-center gap-2">
-                <Sparkles size={12} className="text-violet-400" />
+                <Sparkles size={12} className="text-zinc-400" />
                 <span>Product Overview</span>
               </h2>
               <div className="text-xs sm:text-sm text-zinc-300 leading-relaxed whitespace-pre-wrap tracking-tight">
@@ -416,14 +416,14 @@ export default function ToolDetail({ initialRunnerOpen = false }) {
                             {field.name}
                           </td>
                           <td className="py-3">
-                            <span className="font-mono text-[11px] px-2 py-0.5 rounded-md bg-[#101018] border border-white/[0.08] text-violet-300">
+                            <span className="font-mono text-[11px] px-2 py-0.5 rounded-md bg-[#161618] border border-white/[0.08] text-zinc-300">
                               {field.type}
                             </span>
                           </td>
                           <td className="py-3">
                             {field.required ? (
                               <span className="inline-flex items-center gap-1 font-mono text-[11px] text-rose-300">
-                                <span className="w-1.5 h-1.5 rounded-full bg-rose-400 shadow-[0_0_6px_#EF4444]"></span>
+                                <span className="w-1.5 h-1.5 rounded-full bg-rose-400"></span>
                                 Required
                               </span>
                             ) : (
@@ -458,7 +458,7 @@ export default function ToolDetail({ initialRunnerOpen = false }) {
               <div className="flex items-center justify-between pb-2 border-b border-white/[0.08]">
                 <div>
                   <h2 className="text-xs font-semibold text-zinc-400 uppercase tracking-wider flex items-center gap-2">
-                    <Terminal size={12} className="text-violet-400" />
+                    <Terminal size={12} className="text-zinc-400" />
                     <span>Execution Output Preview</span>
                   </h2>
                   <p className="text-xs text-zinc-400 mt-0.5">
@@ -501,7 +501,7 @@ export default function ToolDetail({ initialRunnerOpen = false }) {
                   </p>
                 </div>
                 <div className="flex items-center gap-1.5 font-mono text-xs text-zinc-200">
-                  <Star size={13} className="text-amber-400 fill-amber-400 drop-shadow-[0_0_4px_rgba(245,158,11,0.6)]" />
+                  <Star size={13} className="text-amber-400 fill-amber-400" />
                   <span>{Number(tool.avg_rating || 0).toFixed(1)}</span>
                   <span className="text-zinc-500">({tool.review_count || 0})</span>
                 </div>
@@ -517,7 +517,7 @@ export default function ToolDetail({ initialRunnerOpen = false }) {
                   <h2 className="text-xs font-semibold text-zinc-400 uppercase tracking-wider">
                     Related Tools in {tool.category?.name}
                   </h2>
-                  <Link to="/marketplace" className="text-xs text-violet-400 hover:text-violet-300 transition-colors">
+                  <Link to="/marketplace" className="text-xs text-zinc-400 hover:text-white transition-colors">
                     View Catalog →
                   </Link>
                 </div>
@@ -534,10 +534,10 @@ export default function ToolDetail({ initialRunnerOpen = false }) {
           <div className="space-y-6">
             {/* Interactive Runner / Action Card */}
             <div className="sticky top-20 space-y-6">
-              <div className="card-spotlight p-6 rounded-2xl bg-[#0A0A12]/90 backdrop-blur-xl border border-white/[0.08] space-y-5 shadow-[0_0_40px_rgba(0,0,0,0.6)]">
+              <div className="card-spotlight p-6 rounded-2xl bg-[#101012] border border-white/[0.08] space-y-5 shadow-[0_0_40px_rgba(0,0,0,0.6)]">
                 <div>
                   <h3 className="text-sm font-semibold text-[#FAFAFA] tracking-tight flex items-center gap-2">
-                    <Zap size={14} className="text-violet-400" />
+                    <Zap size={14} className="text-zinc-300" />
                     <span>Execution Workbench</span>
                   </h3>
                   <p className="text-xs text-zinc-400 mt-1 leading-relaxed">
@@ -554,9 +554,9 @@ export default function ToolDetail({ initialRunnerOpen = false }) {
                     }
                     setRunnerOpen(true)
                   }}
-                  className="btn-sheen pressable w-full inline-flex items-center justify-center gap-2 h-11 px-4 rounded-xl bg-white text-black text-xs font-semibold tracking-tight hover:bg-zinc-200 active:scale-[0.98] transition-all cursor-pointer shadow-md"
+                  className="btn-sheen pressable w-full inline-flex items-center justify-center gap-2 h-10 px-4 rounded-xl bg-[#F4F4F5] text-[#09090B] text-sm font-medium tracking-tight hover:bg-white active:scale-[0.985] transition-all cursor-pointer shadow-[inset_0_1px_0_rgba(255,255,255,0.8),0_1px_2px_rgba(0,0,0,0.5)] border border-white/40"
                 >
-                  <Play size={14} className="fill-current" />
+                  <Play size={13} className="fill-current" />
                   <span>Run Tool</span>
                 </button>
 
@@ -575,10 +575,10 @@ export default function ToolDetail({ initialRunnerOpen = false }) {
                       }}
                       disabled={favMutation.isPending}
                       className={clsx(
-                        'flex-1 inline-flex items-center justify-center gap-1.5 h-9 rounded-xl text-xs font-medium border transition-all cursor-pointer active:scale-95',
+                        'flex-1 inline-flex items-center justify-center gap-1.5 h-9 rounded-xl text-xs font-medium border transition-all cursor-pointer active:scale-[0.985]',
                         tool.is_favorited
                           ? 'bg-rose-500/15 text-rose-300 border-rose-500/40'
-                          : 'bg-[#101018] text-zinc-300 hover:text-white border-white/[0.08] hover:border-white/20',
+                          : 'bg-[#161618] text-zinc-300 hover:text-white border-white/[0.08] hover:border-white/20',
                         isHeartPopping && 'animate-heart-pop'
                       )}
                     >
@@ -599,7 +599,7 @@ export default function ToolDetail({ initialRunnerOpen = false }) {
                     <button
                       type="button"
                       onClick={() => setReportModalOpen(true)}
-                      className="p-2.5 rounded-xl bg-[#101018] text-zinc-400 hover:text-rose-400 border border-white/[0.08] hover:border-white/20 active:scale-90 transition-colors cursor-pointer"
+                      className="p-2.5 rounded-xl bg-[#161618] text-zinc-400 hover:text-rose-400 border border-white/[0.08] hover:border-white/20 active:scale-90 transition-colors cursor-pointer"
                       title="Report tool"
                       aria-label="Report tool"
                     >
@@ -611,12 +611,12 @@ export default function ToolDetail({ initialRunnerOpen = false }) {
                   <div className="pt-4 border-t border-white/[0.08] space-y-3">
                     <div className="flex items-center justify-between text-xs">
                       <span className="text-zinc-400">Execution Cost</span>
-                      <span className="font-mono font-medium text-violet-300">{pricingLabel}</span>
+                      <span className="font-mono font-medium text-zinc-200">{pricingLabel}</span>
                     </div>
 
-                    <div className="p-3 rounded-xl bg-[#101018] border border-white/[0.08] text-[11px] text-zinc-300 leading-relaxed space-y-1">
+                    <div className="p-3 rounded-xl bg-[#161618] border border-white/[0.08] text-[11px] text-zinc-300 leading-relaxed space-y-1">
                       <div className="flex items-center gap-1.5 text-zinc-200 font-medium">
-                        <Coins size={12} className="text-violet-400" />
+                        <Coins size={12} className="text-zinc-400" />
                         <span>Platform Execution Units</span>
                       </div>
                       <p className="text-[10px] text-zinc-400">
@@ -657,17 +657,18 @@ export default function ToolDetail({ initialRunnerOpen = false }) {
     </div>
 
       {/* Moderation / Report Modal */}
+      {/* Report Modal */}
       {reportModalOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 backdrop-blur-sm p-4">
-          <div className="max-w-md w-full p-6 rounded-xl bg-[#090909] border border-[#27272A] space-y-4 shadow-2xl">
-            <div className="flex items-center justify-between pb-2 border-b border-[#1C1C1F]">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 backdrop-blur-sm p-4 animate-in fade-in duration-150">
+          <div className="max-w-md w-full p-6 rounded-2xl bg-[#101012] border border-white/10 space-y-4 shadow-2xl animate-modal-enter">
+            <div className="flex items-center justify-between pb-3 border-b border-white/[0.08]">
               <h3 className="text-sm font-semibold text-[#FAFAFA] flex items-center gap-2">
                 <Flag size={14} className="text-rose-400" />
                 <span>Report Tool</span>
               </h3>
               <button
                 onClick={() => setReportModalOpen(false)}
-                className="p-1 rounded text-zinc-500 hover:text-white hover:bg-[#181818]"
+                className="p-1 rounded-md text-zinc-400 hover:text-white hover:bg-white/10 transition-colors cursor-pointer"
               >
                 <X size={15} />
               </button>
@@ -682,7 +683,7 @@ export default function ToolDetail({ initialRunnerOpen = false }) {
               <select
                 value={reportReason}
                 onChange={(e) => setReportReason(e.target.value)}
-                className="w-full text-xs h-9 px-3 rounded-lg bg-[#111111] text-[#FAFAFA] border border-[#27272A] outline-none"
+                className="w-full text-xs h-9 px-3 rounded-xl bg-[#0A0A0C] text-[#FAFAFA] border border-white/10 focus:border-white/30 focus:ring-1 focus:ring-white/20 outline-none transition-all cursor-pointer"
               >
                 <option value="Inappropriate or harmful content">Inappropriate or harmful content</option>
                 <option value="Broken or malfunctioning tool">Broken or malfunctioning tool</option>
@@ -702,15 +703,15 @@ export default function ToolDetail({ initialRunnerOpen = false }) {
                 onChange={(e) => setReportDetails(e.target.value)}
                 placeholder="Describe why you are reporting this tool..."
                 rows={3}
-                className="w-full text-xs p-3 rounded-lg bg-[#111111] text-[#FAFAFA] placeholder:text-zinc-600 border border-[#27272A] outline-none resize-none"
+                className="w-full text-xs p-3 rounded-xl bg-[#0A0A0C] text-[#FAFAFA] placeholder:text-zinc-600 border border-white/10 focus:border-white/30 focus:ring-1 focus:ring-white/20 outline-none resize-none transition-all"
               />
             </div>
 
-            <div className="flex items-center justify-end gap-2 pt-2 border-t border-[#1C1C1F]">
+            <div className="flex items-center justify-end gap-2 pt-3 border-t border-white/[0.08]">
               <button
                 type="button"
                 onClick={() => setReportModalOpen(false)}
-                className="px-3 py-1.5 rounded-lg text-xs font-medium text-zinc-400 hover:text-white bg-[#111111] border border-[#27272A]"
+                className="px-3.5 py-1.5 rounded-lg text-xs font-medium text-zinc-300 hover:text-white bg-[#161618] border border-white/10 hover:border-white/20 active:scale-[0.985] transition-all cursor-pointer"
               >
                 Cancel
               </button>
@@ -718,7 +719,7 @@ export default function ToolDetail({ initialRunnerOpen = false }) {
                 type="button"
                 onClick={() => reportMutation.mutate()}
                 disabled={reportMutation.isPending}
-                className="inline-flex items-center gap-1.5 px-4 py-1.5 rounded-lg text-xs font-semibold bg-rose-600 hover:bg-rose-500 text-white transition-colors"
+                className="inline-flex items-center gap-1.5 px-4 py-1.5 rounded-lg text-xs font-medium bg-rose-600 hover:bg-rose-500 text-white active:scale-[0.985] transition-all cursor-pointer"
               >
                 {reportMutation.isPending ? <Loader2 size={13} className="animate-spin" /> : null}
                 <span>Submit Report</span>

@@ -9,114 +9,114 @@ function cn(...inputs) {
 
 const variants = {
   primary: [
-    'bg-[#F4F4F6] text-[#09090B] font-semibold btn-sheen',
-    'hover:bg-[#FFFFFF] hover:shadow-[0_4px_16px_rgba(0,0,0,0.5),0_0_12px_rgba(255,255,255,0.14)] hover:-translate-y-[1px]',
-    'active:bg-[#E4E4E7] active:scale-[0.98] active:translate-y-[1px]',
+    'bg-[#F4F4F5] text-[#09090B] font-medium tracking-tight btn-sheen',
+    'hover:bg-[#FFFFFF] hover:shadow-[0_4px_16px_rgba(0,0,0,0.6),inset_0_1px_0_rgba(255,255,255,0.9)] hover:-translate-y-[1px]',
+    'active:bg-[#E4E4E7] active:scale-[0.985] active:translate-y-[1px]',
     'border border-white/40',
-    'shadow-[inset_0_1px_0_rgba(255,255,255,0.7),0_1px_2px_rgba(0,0,0,0.4)]',
+    'shadow-[inset_0_1px_0_rgba(255,255,255,0.8),0_1px_2px_rgba(0,0,0,0.5)]',
     'focus-visible:ring-2 focus-visible:ring-white/40 focus-visible:outline-none',
   ].join(' '),
 
   secondary: [
-    'bg-[#16161E] text-[#EDEDF0] font-medium',
-    'border border-white/[0.12] hover:border-white/[0.24]',
-    'hover:bg-[#1D1D28] hover:text-white hover:-translate-y-[1px] hover:shadow-[0_4px_14px_rgba(0,0,0,0.5)]',
-    'active:bg-[#121218] active:scale-[0.98] active:translate-y-[1px]',
+    'bg-[#161618] text-[#F4F4F5] font-medium tracking-tight',
+    'border border-white/[0.12] hover:border-white/[0.22]',
+    'hover:bg-[#1C1C20] hover:text-white hover:-translate-y-[1px] hover:shadow-[0_4px_16px_rgba(0,0,0,0.7)]',
+    'active:bg-[#121214] active:scale-[0.985] active:translate-y-[1px]',
     'shadow-[0_1px_2px_rgba(0,0,0,0.5),inset_0_1px_0_rgba(255,255,255,0.06)]',
     'focus-visible:ring-2 focus-visible:ring-white/30 focus-visible:outline-none',
   ].join(' '),
 
   accent: [
-    'bg-gradient-to-b from-[#242430] to-[#171720] text-white font-medium btn-sheen',
-    'border border-white/[0.16] hover:border-white/[0.28]',
-    'shadow-[inset_0_1px_0_rgba(255,255,255,0.14),0_2px_8px_rgba(0,0,0,0.5)]',
-    'hover:shadow-[inset_0_1px_0_rgba(255,255,255,0.22),0_4px_16px_rgba(0,0,0,0.7)] hover:-translate-y-[1px]',
-    'active:scale-[0.98] active:translate-y-[1px]',
+    'bg-gradient-to-b from-[#202026] to-[#16161A] text-[#F4F4F5] font-medium tracking-tight btn-sheen',
+    'border border-white/[0.14] hover:border-white/[0.24]',
+    'shadow-[inset_0_1px_0_rgba(255,255,255,0.12),0_2px_8px_rgba(0,0,0,0.6)]',
+    'hover:shadow-[inset_0_1px_0_rgba(255,255,255,0.18),0_4px_16px_rgba(0,0,0,0.75)] hover:-translate-y-[1px]',
+    'active:scale-[0.985] active:translate-y-[1px]',
     'focus-visible:ring-2 focus-visible:ring-white/30 focus-visible:outline-none',
   ].join(' '),
 
   glow: [
-    'bg-gradient-to-b from-[#242430] to-[#171720] text-white font-medium btn-sheen',
-    'border border-white/[0.16] hover:border-white/[0.28]',
-    'shadow-[inset_0_1px_0_rgba(255,255,255,0.14),0_2px_8px_rgba(0,0,0,0.5)]',
-    'hover:shadow-[inset_0_1px_0_rgba(255,255,255,0.22),0_4px_16px_rgba(0,0,0,0.7)] hover:-translate-y-[1px]',
-    'active:scale-[0.98] active:translate-y-[1px]',
+    'bg-gradient-to-b from-[#202026] to-[#16161A] text-[#F4F4F5] font-medium tracking-tight btn-sheen',
+    'border border-white/[0.14] hover:border-white/[0.24]',
+    'shadow-[inset_0_1px_0_rgba(255,255,255,0.12),0_2px_8px_rgba(0,0,0,0.6)]',
+    'hover:shadow-[inset_0_1px_0_rgba(255,255,255,0.18),0_4px_16px_rgba(0,0,0,0.75)] hover:-translate-y-[1px]',
+    'active:scale-[0.985] active:translate-y-[1px]',
     'focus-visible:ring-2 focus-visible:ring-white/30 focus-visible:outline-none',
   ].join(' '),
 
   gradient: [
-    'bg-gradient-to-b from-[#242430] to-[#171720] text-white font-medium btn-sheen',
-    'border border-white/[0.16] hover:border-white/[0.28]',
-    'shadow-[inset_0_1px_0_rgba(255,255,255,0.14),0_2px_8px_rgba(0,0,0,0.5)]',
-    'hover:shadow-[inset_0_1px_0_rgba(255,255,255,0.22),0_4px_16px_rgba(0,0,0,0.7)] hover:-translate-y-[1px]',
-    'active:scale-[0.98] active:translate-y-[1px]',
+    'bg-gradient-to-b from-[#202026] to-[#16161A] text-[#F4F4F5] font-medium tracking-tight btn-sheen',
+    'border border-white/[0.14] hover:border-white/[0.24]',
+    'shadow-[inset_0_1px_0_rgba(255,255,255,0.12),0_2px_8px_rgba(0,0,0,0.6)]',
+    'hover:shadow-[inset_0_1px_0_rgba(255,255,255,0.18),0_4px_16px_rgba(0,0,0,0.75)] hover:-translate-y-[1px]',
+    'active:scale-[0.985] active:translate-y-[1px]',
     'focus-visible:ring-2 focus-visible:ring-white/30 focus-visible:outline-none',
   ].join(' '),
 
   glass: [
-    'bg-white/[0.05] text-zinc-200 font-medium backdrop-blur-xl',
+    'bg-white/[0.05] text-[#F4F4F5] font-medium tracking-tight backdrop-blur-xl',
     'border border-white/10 hover:border-white/20',
     'hover:bg-white/[0.09] hover:text-white hover:-translate-y-[1px]',
-    'active:scale-[0.98] active:translate-y-[1px]',
+    'active:scale-[0.985] active:translate-y-[1px]',
     'shadow-[inset_0_1px_0_rgba(255,255,255,0.06)]',
     'focus-visible:ring-2 focus-visible:ring-white/30 focus-visible:outline-none',
   ].join(' '),
 
   outline: [
     'bg-transparent hover:bg-white/[0.06]',
-    'text-zinc-300 hover:text-white',
-    'border border-white/[0.12] hover:border-white/25',
-    'active:scale-[0.98] active:bg-white/[0.08]',
+    'text-[#F4F4F5] hover:text-white font-medium tracking-tight',
+    'border border-white/[0.14] hover:border-white/[0.26]',
+    'active:scale-[0.985] active:bg-white/[0.08]',
     'focus-visible:ring-2 focus-visible:ring-white/30 focus-visible:outline-none',
   ].join(' '),
 
   ghost: [
     'bg-transparent hover:bg-white/[0.06]',
-    'text-zinc-400 hover:text-white',
+    'text-[#A1A1AA] hover:text-[#F4F4F5] font-medium tracking-tight',
     'border-transparent',
-    'active:scale-[0.98] active:bg-white/[0.08]',
+    'active:scale-[0.985] active:bg-white/[0.08]',
     'focus-visible:ring-2 focus-visible:ring-white/30 focus-visible:outline-none',
   ].join(' '),
 
   brand: [
-    'bg-gradient-to-b from-[#242430] to-[#171720] text-white font-medium btn-sheen',
-    'border border-white/[0.16] hover:border-white/[0.28]',
-    'shadow-[inset_0_1px_0_rgba(255,255,255,0.14),0_2px_8px_rgba(0,0,0,0.5)]',
-    'hover:shadow-[inset_0_1px_0_rgba(255,255,255,0.22),0_4px_16px_rgba(0,0,0,0.7)] hover:-translate-y-[1px]',
-    'active:scale-[0.98] active:translate-y-[1px]',
+    'bg-gradient-to-b from-[#202026] to-[#16161A] text-[#F4F4F5] font-medium tracking-tight btn-sheen',
+    'border border-white/[0.14] hover:border-white/[0.24]',
+    'shadow-[inset_0_1px_0_rgba(255,255,255,0.12),0_2px_8px_rgba(0,0,0,0.6)]',
+    'hover:shadow-[inset_0_1px_0_rgba(255,255,255,0.18),0_4px_16px_rgba(0,0,0,0.75)] hover:-translate-y-[1px]',
+    'active:scale-[0.985] active:translate-y-[1px]',
     'focus-visible:ring-2 focus-visible:ring-white/30 focus-visible:outline-none',
   ].join(' '),
 
   danger: [
-    'bg-rose-500/10 hover:bg-rose-500/20 text-rose-300 hover:text-rose-200',
-    'border border-rose-500/30 hover:border-rose-500/50',
-    'active:scale-[0.98] active:bg-rose-500/25',
+    'bg-transparent hover:bg-white/[0.06] text-zinc-300 hover:text-white font-medium tracking-tight',
+    'border border-white/[0.12] hover:border-white/[0.24]',
+    'active:scale-[0.985] active:bg-white/[0.08]',
     'hover:-translate-y-[1px]',
-    'focus-visible:ring-2 focus-visible:ring-rose-500/30 focus-visible:outline-none',
+    'focus-visible:ring-2 focus-visible:ring-white/30 focus-visible:outline-none',
   ].join(' '),
 
   success: [
-    'bg-emerald-500/10 hover:bg-emerald-500/20 text-emerald-300 hover:text-emerald-200',
-    'border border-emerald-500/30 hover:border-emerald-500/50',
-    'active:scale-[0.98] active:bg-emerald-500/25',
+    'bg-transparent hover:bg-white/[0.06] text-zinc-300 hover:text-white font-medium tracking-tight',
+    'border border-white/[0.12] hover:border-white/[0.24]',
+    'active:scale-[0.985] active:bg-white/[0.08]',
     'hover:-translate-y-[1px]',
-    'focus-visible:ring-2 focus-visible:ring-emerald-500/30 focus-visible:outline-none',
+    'focus-visible:ring-2 focus-visible:ring-white/30 focus-visible:outline-none',
   ].join(' '),
 
   white: [
-    'bg-white hover:bg-zinc-100 text-zinc-950 font-semibold btn-sheen',
-    'shadow-[inset_0_1px_0_rgba(255,255,255,0.8),0_1px_3px_rgba(0,0,0,0.4)] hover:shadow-[0_4px_14px_rgba(0,0,0,0.5)]',
-    'active:scale-[0.98] active:bg-zinc-200',
+    'bg-[#F4F4F5] hover:bg-white text-[#09090B] font-medium tracking-tight btn-sheen',
+    'shadow-[inset_0_1px_0_rgba(255,255,255,0.8),0_1px_3px_rgba(0,0,0,0.5)] hover:shadow-[0_4px_14px_rgba(0,0,0,0.6)]',
+    'active:scale-[0.985] active:bg-zinc-200',
     'border border-white/40',
     'focus-visible:ring-2 focus-visible:ring-white/40 focus-visible:outline-none',
   ].join(' '),
 }
 
 const sizes = {
-  xs:   'h-7 px-2.5 text-xs gap-1.5 rounded-md',
-  sm:   'h-8 px-3 text-xs gap-1.5 rounded-md',
-  md:   'h-9 px-3.5 text-sm gap-2 rounded-lg',
-  lg:   'h-11 px-5 text-sm gap-2 rounded-xl font-medium',
+  xs:   'h-7 px-2.5 text-xs gap-1.5 rounded-md font-medium tracking-tight',
+  sm:   'h-8 px-3 text-xs gap-1.5 rounded-md font-medium tracking-tight',
+  md:   'h-9 px-3.5 text-sm gap-2 rounded-lg font-medium tracking-tight',
+  lg:   'h-10 px-4.5 text-sm gap-2 rounded-lg font-medium tracking-tight',
   icon: 'w-9 h-9 p-0 justify-center rounded-lg',
   iconSm: 'w-8 h-8 p-0 justify-center rounded-md',
 }
@@ -159,9 +159,9 @@ export const Button = forwardRef(function Button(
       disabled={isDisabled}
       onClick={handleClick}
       className={cn(
-        'relative inline-flex items-center justify-center font-medium select-none overflow-hidden',
+        'relative inline-flex items-center justify-center font-medium select-none overflow-hidden group',
         'transition-all duration-150 ease-out',
-        'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-violet-500/50 focus-visible:ring-offset-1 focus-visible:ring-offset-black',
+        'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/40 focus-visible:ring-offset-2 focus-visible:ring-offset-[#08080A]',
         'disabled:pointer-events-none disabled:opacity-40 disabled:scale-100 disabled:shadow-none',
         variants[variant] || variants.primary,
         sizes[size] || sizes.md,
@@ -184,22 +184,22 @@ export const Button = forwardRef(function Button(
 
       {isLoading ? (
         <Loader2
-          size={size === 'xs' || size === 'sm' ? 14 : 16}
+          size={size === 'xs' || size === 'sm' ? 13 : 15}
           className="animate-spin text-current shrink-0"
         />
       ) : isSuccess ? (
         <Check
-          size={size === 'xs' || size === 'sm' ? 14 : 16}
-          className="text-emerald-400 shrink-0 animate-check-pop"
+          size={size === 'xs' || size === 'sm' ? 13 : 15}
+          className="text-current shrink-0 animate-check-pop"
         />
       ) : (
-        leftIcon && <span className="shrink-0 transition-transform group-hover:scale-105">{leftIcon}</span>
+        leftIcon && <span className="inline-flex items-center justify-center shrink-0 transition-transform duration-150 group-hover:scale-105">{leftIcon}</span>
       )}
 
-      <span>{children}</span>
+      <span className="inline-flex items-center justify-center gap-1.5 sm:gap-2 truncate leading-none">{children}</span>
 
       {!isLoading && !isSuccess && rightIcon && (
-        <span className="shrink-0 transition-transform group-hover:translate-x-0.5">{rightIcon}</span>
+        <span className="inline-flex items-center justify-center shrink-0 transition-transform duration-150 group-hover:translate-x-0.5">{rightIcon}</span>
       )}
     </button>
   )

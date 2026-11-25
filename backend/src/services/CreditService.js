@@ -56,12 +56,13 @@ export class CreditService {
    * Prevents race conditions and negative balances.
    * Throws 402 if balance is insufficient.
    */
-  async deductCredits(userId, amount, { toolId, creatorId, toolRunId } = {}) {
+  async deductCredits(userId, amount, { toolId, creatorId, toolRunId } = {}, client = null) {
     if (!amount || amount <= 0) return { newBalance: await this.getBalance(userId) }
 
     await this.ensureUserCredits(userId)
 
-    const deductResult = await query(
+    const runner = client || { query }
+    const deductResult = await runner.query(
       `UPDATE user_credits
        SET balance = balance - $1, updated_at = NOW()
        WHERE user_id = $2 AND balance >= $1
@@ -84,7 +85,7 @@ export class CreditService {
     const platformFee = Number((amount * commissionRate).toFixed(4))
     const creatorEarning = Number((amount - platformFee).toFixed(4))
 
-    const txResult = await query(
+    const txResult = await runner.query(
       `INSERT INTO transactions (
          user_id, tool_id, tool_run_id, amount, currency,
          platform_fee, creator_earning, status, provider_tx_id
@@ -103,47 +104,66 @@ export class CreditService {
 
   /**
    * Atomically refunds credits if tool execution fails.
-   * Logs a refund transaction. Prevents duplicate refunds for the same run.
+   * Logs a refund transaction. Serializes concurrent refund requests on the tool run
+   * via row-level locking on tool_runs to prevent race conditions and duplicate refunds.
    */
   async refundCredits(userId, amount, { toolId, toolRunId, reason } = {}) {
     if (!amount || amount <= 0) return
 
-    // Prevent duplicate refunds for the same tool run
-    if (toolRunId) {
-      const existingRefund = await query(
-        "SELECT id FROM transactions WHERE tool_run_id = $1 AND status = 'refunded'",
-        [toolRunId]
-      )
-      if (existingRefund.rows.length > 0) {
-        return { newBalance: await this.getBalance(userId), refunded: 0, duplicate: true }
+    const { getClient } = await import('../config/database.js')
+    const client = await getClient()
+    try {
+      await client.query('BEGIN')
+
+      if (toolRunId) {
+        // Serialize concurrent refund attempts for this tool run via row-level lock
+        await client.query(
+          'SELECT id FROM tool_runs WHERE id = $1 FOR UPDATE',
+          [toolRunId]
+        )
+
+        const existingRefund = await client.query(
+          "SELECT id FROM transactions WHERE tool_run_id = $1 AND status = 'refunded'",
+          [toolRunId]
+        )
+        if (existingRefund.rows.length > 0) {
+          await client.query('COMMIT')
+          return { newBalance: await this.getBalance(userId), refunded: 0, duplicate: true }
+        }
       }
+
+      const refundResult = await client.query(
+        `UPDATE user_credits
+         SET balance = balance + $1, updated_at = NOW()
+         WHERE user_id = $2
+         RETURNING balance`,
+        [amount, userId]
+      )
+
+      const newBalance = Number(refundResult.rows[0]?.balance ?? 0)
+
+      await client.query(
+        `INSERT INTO transactions (
+           user_id, tool_id, tool_run_id, amount, currency, status, provider_tx_id
+         )
+         VALUES ($1, $2, $3, $4, 'CREDITS', 'refunded', $5)`,
+        [
+          userId,
+          toolId ?? null,
+          toolRunId ?? null,
+          amount,
+          reason ? `refund:${reason.slice(0, 50)}` : 'execution_failure_refund'
+        ]
+      )
+
+      await client.query('COMMIT')
+      return { newBalance, refunded: amount }
+    } catch (err) {
+      await client.query('ROLLBACK')
+      throw err
+    } finally {
+      client.release()
     }
-
-    const refundResult = await query(
-      `UPDATE user_credits
-       SET balance = balance + $1, updated_at = NOW()
-       WHERE user_id = $2
-       RETURNING balance`,
-      [amount, userId]
-    )
-
-    const newBalance = Number(refundResult.rows[0]?.balance ?? 0)
-
-    await query(
-      `INSERT INTO transactions (
-         user_id, tool_id, tool_run_id, amount, currency, status, provider_tx_id
-       )
-       VALUES ($1, $2, $3, $4, 'CREDITS', 'refunded', $5)`,
-      [
-        userId,
-        toolId ?? null,
-        toolRunId ?? null,
-        amount,
-        reason ? `refund:${reason.slice(0, 50)}` : 'execution_failure_refund'
-      ]
-    )
-
-    return { newBalance, refunded: amount }
   }
 
   /**

@@ -174,7 +174,7 @@ export default function AgentDetail() {
                     <div className={`w-9 h-9 rounded-xl flex items-center justify-center shrink-0 ${
                       isTool
                         ? 'bg-white/[0.06] text-zinc-300 border border-white/15'
-                        : 'bg-purple-500/10 text-purple-400 border border-purple-500/20'
+                        : 'bg-white/[0.04] text-zinc-400 border border-white/10'
                     }`}>
                       {isTool ? <Wrench size={18} /> : <GitBranch size={18} />}
                     </div>

@@ -5,8 +5,8 @@ export function AnalyticsAreaChart({ data = [], height = 220, valueKey = 'runs',
 
   if (!data || data.length === 0) {
     return (
-      <div className="flex items-center justify-center text-xs text-gray-500 h-48 border border-dashed border-white/10 rounded-xl">
-        No execution data available for this period.
+      <div className="flex items-center justify-center text-xs text-zinc-500 h-48 border border-dashed border-[#27272A] rounded-xl font-mono">
+        No execution telemetry available for this period.
       </div>
     )
   }
@@ -59,9 +59,13 @@ export function AnalyticsAreaChart({ data = [], height = 220, valueKey = 'runs',
         onMouseLeave={() => setHoveredIdx(null)}
       >
         <defs>
-          <linearGradient id="brandAreaGrad" x1="0" y1="0" x2="0" y2="1">
-            <stop offset="0%" stopColor="#5a67f2" stopOpacity="0.4" />
-            <stop offset="100%" stopColor="#5a67f2" stopOpacity="0.0" />
+          <linearGradient id="futuristicAreaGrad" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0%" stopColor="#FFFFFF" stopOpacity="0.10" />
+            <stop offset="100%" stopColor="#FFFFFF" stopOpacity="0.0" />
+          </linearGradient>
+          <linearGradient id="futuristicStrokeGrad" x1="0" y1="0" x2="1" y2="0">
+            <stop offset="0%" stopColor="#F4F4F5" />
+            <stop offset="100%" stopColor="#A1A1AA" />
           </linearGradient>
         </defs>
 
@@ -81,10 +85,10 @@ export function AnalyticsAreaChart({ data = [], height = 220, valueKey = 'runs',
               <text
                 x={paddingX - 8}
                 y={y + 3}
-                fill="#6b7280"
+                fill="#71717A"
                 fontSize="10"
                 textAnchor="end"
-                fontFamily="Inter, sans-serif"
+                fontFamily="monospace"
               >
                 {tick}
               </text>
@@ -94,7 +98,7 @@ export function AnalyticsAreaChart({ data = [], height = 220, valueKey = 'runs',
 
         {/* Area fill */}
         {areaD && (
-          <path d={areaD} fill="url(#brandAreaGrad)" />
+          <path d={areaD} fill="url(#futuristicAreaGrad)" />
         )}
 
         {/* Smooth line */}
@@ -102,8 +106,8 @@ export function AnalyticsAreaChart({ data = [], height = 220, valueKey = 'runs',
           <path
             d={pathD}
             fill="none"
-            stroke="#5a67f2"
-            strokeWidth="2.5"
+            stroke="url(#futuristicStrokeGrad)"
+            strokeWidth="2"
             strokeLinecap="round"
             strokeLinejoin="round"
           />
@@ -115,10 +119,10 @@ export function AnalyticsAreaChart({ data = [], height = 220, valueKey = 'runs',
             <circle
               cx={pt.x}
               cy={pt.y}
-              r={hoveredIdx === idx ? 5 : 2.5}
-              fill="#ffffff"
-              stroke="#5a67f2"
-              strokeWidth="2"
+              r={hoveredIdx === idx ? 4.5 : 2}
+              fill={hoveredIdx === idx ? '#FFFFFF' : '#A1A1AA'}
+              stroke="#101012"
+              strokeWidth="1.5"
               className="transition-all duration-150 cursor-pointer"
               onMouseEnter={() => setHoveredIdx(idx)}
             />
@@ -143,10 +147,10 @@ export function AnalyticsAreaChart({ data = [], height = 220, valueKey = 'runs',
               key={idx}
               x={pt.x}
               y={height - 8}
-              fill="#9ca3af"
+              fill="#71717A"
               fontSize="10"
               textAnchor="middle"
-              fontFamily="Inter, sans-serif"
+              fontFamily="monospace"
             >
               {pt[labelKey]}
             </text>
@@ -157,15 +161,15 @@ export function AnalyticsAreaChart({ data = [], height = 220, valueKey = 'runs',
       {/* Floating tooltip */}
       {hoveredIdx !== null && points[hoveredIdx] && (
         <div
-          className="absolute z-10 pointer-events-none transform -translate-x-1/2 bg-surface-800 border border-white/10 px-2.5 py-1.5 rounded-lg shadow-xl text-xs"
+          className="absolute z-10 pointer-events-none transform -translate-x-1/2 bg-[#101012]/95 border border-white/15 px-3.5 py-2 rounded-xl shadow-[0_8px_24px_rgba(0,0,0,0.8)] backdrop-blur-xl text-xs font-mono"
           style={{
             left: `${(points[hoveredIdx].x / width) * 100}%`,
             top: '8px',
           }}
         >
-          <p className="text-gray-400 font-medium text-[11px]">{points[hoveredIdx].date}</p>
-          <p className="text-white font-bold text-sm">
-            {points[hoveredIdx][valueKey]} <span className="text-gray-400 font-normal text-xs">{valueKey}</span>
+          <p className="text-zinc-400 text-[10px]">{points[hoveredIdx].date}</p>
+          <p className="text-[#F4F4F5] font-semibold text-xs mt-0.5">
+            {points[hoveredIdx][valueKey]} <span className="text-zinc-400 font-normal">{valueKey}</span>
           </p>
         </div>
       )}

@@ -4,10 +4,16 @@
   "version": "0.0.0",
   "type": "module",
   "scripts": {
-    "dev": "vite",
-    "build": "vite build",
+    "dev": "vite --mode staging",
+    "dev:staging": "vite --mode staging",
+    "dev:production": "vite --mode production",
+    "build": "vite build --mode staging",
+    "build:staging": "vite build --mode staging",
+    "build:production": "vite build --mode production",
     "lint": "oxlint",
-    "preview": "vite preview"
+    "preview": "vite preview --mode staging",
+    "preview:staging": "vite preview --mode staging",
+    "preview:production": "vite preview --mode production"
   },
   "dependencies": {
     "@hookform/resolvers": "^5.9.1",

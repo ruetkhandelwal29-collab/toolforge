@@ -35,7 +35,7 @@ export default function Landing() {
   const featuredTools = toolsData?.tools ?? []
 
   return (
-    <div className="relative overflow-x-hidden text-[#FAFAFA] selection:bg-violet-500/30 selection:text-white">
+    <div className="relative overflow-x-hidden text-[#FAFAFA] selection:bg-white/20 selection:text-white">
       {/* ── SECTION 2: HERO ────────────────────────────────────────── */}
       <section className="relative pt-24 pb-16 sm:pt-32 sm:pb-24 lg:pt-36 lg:pb-28 overflow-hidden">
         <div className="relative max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 text-center">
@@ -62,8 +62,8 @@ export default function Landing() {
           {/* Hero CTAs */}
           <div className="flex flex-col sm:flex-row items-center justify-center gap-3 sm:gap-4 mt-9">
             <Link to="/marketplace" className="w-full sm:w-auto">
-              <Button variant="primary" size="lg" className="w-full sm:w-auto px-7 h-11 text-sm font-semibold">
-                <Sparkles size={16} className="text-zinc-700" />
+              <Button variant="primary" size="lg" className="w-full sm:w-auto px-7 h-11 text-sm font-medium">
+                <Sparkles size={16} className="text-current" />
                 <span>Explore Marketplace</span>
                 <ArrowRight size={15} />
               </Button>
@@ -89,12 +89,12 @@ export default function Landing() {
             </span>
             <span className="text-zinc-700 hidden sm:inline">•</span>
             <span className="flex items-center gap-1.5 shrink-0 px-2.5 py-1 rounded-full bg-white/[0.03] border border-white/[0.06] backdrop-blur-md">
-              <Database size={14} className="text-indigo-400" />
+              <Database size={14} className="text-zinc-300" />
               Strict Schema Validation
             </span>
             <span className="text-zinc-700 hidden sm:inline">•</span>
             <span className="flex items-center gap-1.5 shrink-0 px-2.5 py-1 rounded-full bg-white/[0.03] border border-white/[0.06] backdrop-blur-md">
-              <Lock size={14} className="text-teal-400" />
+              <Lock size={14} className="text-zinc-300" />
               PostgreSQL RLS
             </span>
           </div>
@@ -134,8 +134,8 @@ export default function Landing() {
                   <span className="text-xs font-semibold uppercase tracking-wider text-zinc-400">
                     Tool Blueprint
                   </span>
-                  <span className="text-[10px] font-mono text-emerald-400 flex items-center gap-1.5 shadow-[0_0_8px_rgba(16,185,129,0.2)]">
-                    <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse shadow-[0_0_6px_#10B981]" />
+                  <span className="text-[10px] font-mono text-emerald-400 flex items-center gap-1.5">
+                    <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse" />
                     Ready
                   </span>
                 </div>
@@ -162,7 +162,7 @@ export default function Landing() {
                 </div>
 
                 <div className="pt-2 flex items-center justify-between text-xs text-zinc-400">
-                  <span className="font-mono text-violet-300">Balance: 50.00 Credits</span>
+                  <span className="font-mono text-zinc-300">Balance: 50.00 Credits</span>
                   <Button variant="secondary" size="xs">
                     Test Run
                   </Button>
@@ -175,22 +175,22 @@ export default function Landing() {
                   <span className="font-semibold uppercase tracking-wider text-zinc-400">
                     Execution Pipeline
                   </span>
-                  <span className="font-mono text-emerald-400 text-[11px] flex items-center gap-1.5">
-                    <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 shadow-[0_0_6px_#10B981]" />
+                  <span className="font-mono text-zinc-300 text-[11px] flex items-center gap-1.5">
+                    <span className="w-1.5 h-1.5 rounded-full bg-zinc-300" />
                     Completed
                   </span>
                 </div>
 
                 <div className="space-y-2 font-mono text-xs">
                   {/* Step 1 */}
-                  <div className="p-2.5 rounded-xl bg-[#10101C]/80 border border-white/[0.08] flex items-center justify-between hover:border-violet-500/30 transition-colors">
+                  <div className="p-2.5 rounded-xl bg-[#10101C]/80 border border-white/[0.08] flex items-center justify-between hover:border-white/20 transition-colors">
                     <div className="flex items-center gap-2 min-w-0">
-                      <span className="w-5 h-5 rounded-md bg-violet-600/20 border border-violet-500/30 text-violet-300 flex items-center justify-center text-[10px] font-bold shrink-0">
+                      <span className="w-5 h-5 rounded-md bg-white/[0.06] border border-white/15 text-zinc-200 flex items-center justify-center text-[10px] font-bold shrink-0">
                         01
                       </span>
                       <span className="text-zinc-200 text-xs truncate">Input Schema Validation</span>
                     </div>
-                    <span className="text-[10px] text-emerald-400 shrink-0 font-mono">Passed</span>
+                    <span className="text-[10px] text-zinc-300 shrink-0 font-mono">Passed</span>
                   </div>
 
                   {/* Step 2 */}
@@ -205,14 +205,14 @@ export default function Landing() {
                   </div>
 
                   {/* Step 3 */}
-                  <div className="p-2.5 rounded-xl bg-[#10101C]/80 border border-white/[0.08] flex items-center justify-between hover:border-indigo-500/30 transition-colors">
+                  <div className="p-2.5 rounded-xl bg-[#10101C]/80 border border-white/[0.08] flex items-center justify-between hover:border-white/20 transition-colors">
                     <div className="flex items-center gap-2 min-w-0">
-                      <span className="w-5 h-5 rounded-md bg-indigo-600/20 border border-indigo-500/30 text-indigo-300 flex items-center justify-center text-[10px] font-bold shrink-0">
+                      <span className="w-5 h-5 rounded-md bg-white/[0.06] border border-white/15 text-zinc-200 flex items-center justify-center text-[10px] font-bold shrink-0">
                         03
                       </span>
                       <span className="text-zinc-200 text-xs truncate">Credit Escrow Reconciliation</span>
                     </div>
-                    <span className="text-[10px] text-violet-300 shrink-0 font-mono">Settled (1 cr)</span>
+                    <span className="text-[10px] text-zinc-400 shrink-0 font-mono">Settled (1 cr)</span>
                   </div>
                 </div>
 
@@ -311,17 +311,17 @@ export default function Landing() {
                     <span className="text-emerald-400 font-bold">200 OK</span>
                   </div>
                   <div className="space-y-2">
-                    <div className="p-3 rounded-lg bg-[#11111E]/80 border border-white/[0.08] flex items-center justify-between hover:border-violet-500/30 transition-colors">
+                    <div className="p-3 rounded-lg bg-[#11111E]/80 border border-white/[0.08] flex items-center justify-between hover:border-white/20 transition-colors">
                       <div>
                         <p className="text-white font-sans font-medium text-xs">Executive Summary Generator</p>
-                        <p className="text-zinc-500 font-sans text-[11px]">by @analyst · <span className="text-amber-400">4.9 ★</span></p>
+                        <p className="text-zinc-500 font-sans text-[11px]">by @analyst · <span className="text-zinc-300">4.9 ★</span></p>
                       </div>
                       <Badge variant="free" size="sm">Free</Badge>
                     </div>
-                    <div className="p-3 rounded-lg bg-[#11111E]/80 border border-white/[0.08] flex items-center justify-between hover:border-violet-500/30 transition-colors">
+                    <div className="p-3 rounded-lg bg-[#11111E]/80 border border-white/[0.08] flex items-center justify-between hover:border-white/20 transition-colors">
                       <div>
                         <p className="text-white font-sans font-medium text-xs">Technical Documentation Writer</p>
-                        <p className="text-zinc-500 font-sans text-[11px]">by @engineer · <span className="text-amber-400">4.8 ★</span></p>
+                        <p className="text-zinc-500 font-sans text-[11px]">by @engineer · <span className="text-zinc-300">4.8 ★</span></p>
                       </div>
                       <Badge variant="credits" size="sm">1 cr</Badge>
                     </div>
@@ -333,7 +333,7 @@ export default function Landing() {
             {activeTab === 'execution' && (
               <div className="grid grid-cols-1 md:grid-cols-2 gap-8 items-center">
                 <div className="space-y-4">
-                  <span className="text-xs font-mono uppercase tracking-wider text-violet-400">
+                  <span className="text-xs font-mono uppercase tracking-wider text-zinc-400">
                     Serverless Runtime
                   </span>
                   <h3 className="text-xl sm:text-2xl font-bold text-white tracking-tight">
@@ -423,7 +423,7 @@ export default function Landing() {
 
                 <div className="rounded-xl bg-[#0D0D17] border border-white/10 p-4 space-y-2.5 font-mono text-xs shadow-inner">
                   <div className="p-2.5 rounded-lg bg-[#11111E]/80 border border-white/[0.08]">
-                    <span className="text-[10px] text-violet-400 font-bold">THOUGHT 1:</span>
+                    <span className="text-[10px] text-zinc-400 font-bold">THOUGHT 1:</span>
                     <p className="text-[11px] text-zinc-300 font-sans mt-0.5 break-words">
                       Need market sizing data before formulating recommendations.
                     </p>
@@ -435,7 +435,7 @@ export default function Landing() {
                     </p>
                   </div>
                   <div className="p-2.5 rounded-lg bg-[#11111E]/80 border border-white/[0.08]">
-                    <span className="text-[10px] text-emerald-400 font-bold">SYNTHESIS:</span>
+                    <span className="text-[10px] text-zinc-300 font-bold">SYNTHESIS:</span>
                     <p className="text-[11px] text-zinc-300 font-sans mt-0.5 break-words">
                       Compiled comprehensive analysis across 2 tool invocations. 2 of 10 steps used.
                     </p>
@@ -447,7 +447,7 @@ export default function Landing() {
             {activeTab === 'workflows' && (
               <div className="grid grid-cols-1 md:grid-cols-2 gap-8 items-center">
                 <div className="space-y-4">
-                  <span className="text-xs font-mono uppercase tracking-wider text-teal-400">
+                  <span className="text-xs font-mono uppercase tracking-wider text-zinc-400">
                     Composable Pipelines
                   </span>
                   <h3 className="text-xl sm:text-2xl font-bold text-white tracking-tight">
@@ -458,7 +458,7 @@ export default function Landing() {
                   </p>
                   <ul className="space-y-2 text-xs text-zinc-300">
                     <li className="flex items-center gap-2">
-                      <CheckCircle2 size={14} className="text-teal-400" />
+                      <CheckCircle2 size={14} className="text-zinc-300" />
                       Visual workflow builder with step sequencing
                     </li>
                     <li className="flex items-center gap-2">
@@ -466,7 +466,7 @@ export default function Landing() {
                       Automatic data mapping between inputs &amp; outputs
                     </li>
                     <li className="flex items-center gap-2">
-                      <CheckCircle2 size={14} className="text-emerald-400" />
+                      <CheckCircle2 size={14} className="text-zinc-300" />
                       Atomic credit deduction for whole pipeline
                     </li>
                   </ul>
@@ -481,13 +481,13 @@ export default function Landing() {
 
                 <div className="rounded-xl bg-[#0D0D17] border border-white/10 p-4 space-y-3 font-mono text-xs shadow-inner">
                   <div className="flex items-center gap-3 p-3 rounded-lg bg-[#11111E]/80 border border-white/[0.08]">
-                    <div className="w-6 h-6 rounded-md bg-violet-600/30 border border-violet-500/40 text-violet-300 flex items-center justify-center font-bold text-[11px]">1</div>
+                    <div className="w-6 h-6 rounded-md bg-white/[0.08] border border-white/20 text-zinc-200 flex items-center justify-center font-bold text-[11px]">1</div>
                     <div>
                       <p className="text-white font-sans text-xs">Transcript Summarizer</p>
                       <p className="text-[10px] text-zinc-500 font-sans">Extracts key decisions and open questions</p>
                     </div>
                   </div>
-                  <div className="flex justify-center -my-1 text-violet-400 animate-pulse">↓</div>
+                  <div className="flex justify-center -my-1 text-zinc-500 animate-pulse">↓</div>
                   <div className="flex items-center gap-3 p-3 rounded-lg bg-[#11111E]/80 border border-white/[0.08]">
                     <div className="w-6 h-6 rounded-md bg-white/[0.08] border border-white/20 text-zinc-200 flex items-center justify-center font-bold text-[11px]">2</div>
                     <div>
@@ -531,7 +531,7 @@ export default function Landing() {
             </div>
           ) : featuredTools.length === 0 ? (
             <EmptyState
-              icon={<Compass size={22} className="text-violet-400" />}
+              icon={<Compass size={22} className="text-zinc-400" />}
               title="No published tools yet in staging"
               description="Be the first creator to design, configure, and publish an AI tool on the ToolForge marketplace."
               action={
@@ -564,7 +564,7 @@ export default function Landing() {
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-12 items-center">
             <div className="lg:col-span-6 space-y-6">
-              <Badge variant="indigo" size="sm">
+              <Badge variant="default" size="sm">
                 Autonomous Agents
               </Badge>
               <h2 className="text-3xl sm:text-5xl font-extrabold tracking-tight text-[#FAFAFA] leading-tight">
@@ -575,9 +575,9 @@ export default function Landing() {
               </p>
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-2">
-                <div className="p-4 rounded-xl bg-[#0D0D18]/80 border border-white/[0.08] backdrop-blur-md space-y-1.5 hover:border-violet-500/30 transition-all">
+                <div className="p-4 rounded-xl bg-[#0D0D18]/80 border border-white/[0.08] backdrop-blur-md space-y-1.5 hover:border-white/20 transition-all">
                   <h4 className="text-sm font-semibold text-white tracking-tight flex items-center gap-1.5">
-                    <Sparkles size={14} className="text-violet-400" />
+                    <Sparkles size={14} className="text-zinc-400" />
                     Step-by-Step Reasoning
                   </h4>
                   <p className="text-xs text-zinc-400 leading-relaxed">
@@ -607,13 +607,13 @@ export default function Landing() {
 
             {/* Agent Visual Composition */}
             <div className="lg:col-span-6">
-              <div className="rounded-2xl bg-[#0A0A14]/90 border border-white/10 p-5 sm:p-6 shadow-[0_25px_60px_-10px_rgba(0,0,0,0.9),0_0_30px_rgba(99,102,241,0.15)] space-y-4 backdrop-blur-2xl relative">
+              <div className="rounded-2xl bg-[#0A0A14]/90 border border-white/10 p-5 sm:p-6 shadow-[0_25px_60px_-10px_rgba(0,0,0,0.95)] space-y-4 backdrop-blur-2xl relative">
                 {/* Hairline reflection */}
-                <div className="absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-violet-400/30 to-transparent pointer-events-none" />
+                <div className="absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-white/15 to-transparent pointer-events-none" />
 
                 <div className="flex items-center justify-between pb-3 border-b border-white/[0.08]">
                   <div className="flex items-center gap-3">
-                    <div className="w-8 h-8 rounded-lg bg-gradient-to-tr from-violet-600 to-indigo-600 border border-white/20 flex items-center justify-center text-white shadow-[0_0_12px_rgba(139,92,246,0.3)]">
+                    <div className="w-8 h-8 rounded-lg bg-white/[0.08] border border-white/20 flex items-center justify-center text-white">
                       <Bot size={16} />
                     </div>
                     <div>
@@ -621,8 +621,8 @@ export default function Landing() {
                       <p className="text-[11px] text-zinc-400 font-mono">max_steps: 10 · budget: 15 cr</p>
                     </div>
                   </div>
-                  <span className="text-[10px] font-mono text-emerald-400 flex items-center gap-1.5">
-                    <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 shadow-[0_0_6px_#10B981]" />
+                  <span className="text-[10px] font-mono text-zinc-300 flex items-center gap-1.5">
+                    <span className="w-1.5 h-1.5 rounded-full bg-zinc-300" />
                     Active
                   </span>
                 </div>
@@ -640,8 +640,8 @@ export default function Landing() {
 
                   <div className="p-3 rounded-xl bg-[#0E0E1B] border border-white/10 space-y-1 shadow-inner">
                     <div className="flex items-center justify-between text-[11px]">
-                      <span className="text-violet-400 font-bold">STEP 1 · REASONING</span>
-                      <span className="text-emerald-400 text-[10px]">SUCCESS</span>
+                      <span className="text-zinc-300 font-bold">STEP 1 · REASONING</span>
+                      <span className="text-zinc-400 text-[10px]">SUCCESS</span>
                     </div>
                     <p className="text-[11px] text-zinc-400 font-sans break-words">
                       Calling permitted tool 'framework-benchmarks' to retrieve raw latency and memory metrics.
@@ -650,7 +650,7 @@ export default function Landing() {
 
                   <div className="p-3 rounded-xl bg-[#0E0E1B] border border-white/10 space-y-1 shadow-inner">
                     <div className="flex items-center justify-between text-[11px]">
-                      <span className="text-indigo-400 font-bold">STEP 2 · SYNTHESIS</span>
+                      <span className="text-zinc-300 font-bold">STEP 2 · SYNTHESIS</span>
                       <span className="text-zinc-300 text-[10px]">COMPLETE</span>
                     </div>
                     <p className="text-[11px] text-zinc-400 font-sans break-words">
@@ -668,7 +668,7 @@ export default function Landing() {
       <section className="py-20 sm:py-28 border-t border-white/[0.08] relative overflow-hidden bg-transparent">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
           <div className="text-center max-w-3xl mx-auto mb-16">
-            <Badge variant="teal" size="sm" className="mb-4">
+            <Badge variant="default" size="sm" className="mb-4">
               Workflow Pipelines
             </Badge>
             <h2 className="text-3xl sm:text-5xl font-extrabold tracking-tight text-[#FAFAFA]">
@@ -691,8 +691,8 @@ export default function Landing() {
               </p>
             </div>
 
-            <div className="rounded-2xl bg-[#0D0D18]/80 border border-white/[0.08] p-6 space-y-3 backdrop-blur-xl hover:border-violet-500/30 hover:-translate-y-1 transition-all duration-300 shadow-lg">
-              <div className="w-8 h-8 rounded-lg bg-violet-600/20 border border-violet-500/30 text-violet-300 flex items-center justify-center font-bold text-xs font-mono shadow-[0_0_10px_rgba(139,92,246,0.2)]">
+            <div className="rounded-2xl bg-[#0D0D18]/80 border border-white/[0.08] p-6 space-y-3 backdrop-blur-xl hover:border-white/20 hover:-translate-y-1 transition-all duration-300 shadow-lg">
+              <div className="w-8 h-8 rounded-lg bg-white/[0.06] border border-white/15 text-zinc-200 flex items-center justify-center font-bold text-xs font-mono">
                 02
               </div>
               <h3 className="text-base font-semibold text-white tracking-tight">Sequential Execution</h3>
@@ -701,8 +701,8 @@ export default function Landing() {
               </p>
             </div>
 
-            <div className="rounded-2xl bg-[#0D0D18]/80 border border-white/[0.08] p-6 space-y-3 backdrop-blur-xl hover:border-indigo-500/30 hover:-translate-y-1 transition-all duration-300 shadow-lg">
-              <div className="w-8 h-8 rounded-lg bg-indigo-600/20 border border-indigo-500/30 text-indigo-300 flex items-center justify-center font-bold text-xs font-mono shadow-[0_0_10px_rgba(99,102,241,0.2)]">
+            <div className="rounded-2xl bg-[#0D0D18]/80 border border-white/[0.08] p-6 space-y-3 backdrop-blur-xl hover:border-white/20 hover:-translate-y-1 transition-all duration-300 shadow-lg">
+              <div className="w-8 h-8 rounded-lg bg-white/[0.06] border border-white/15 text-zinc-200 flex items-center justify-center font-bold text-xs font-mono">
                 03
               </div>
               <h3 className="text-base font-semibold text-white tracking-tight">Structured Output</h3>
@@ -727,7 +727,7 @@ export default function Landing() {
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-12 items-center">
             <div className="lg:col-span-6 space-y-6">
-              <Badge variant="violet" size="sm">
+              <Badge variant="default" size="sm">
                 Creator Studio
               </Badge>
               <h2 className="text-3xl sm:text-5xl font-extrabold tracking-tight text-[#FAFAFA] leading-tight">
@@ -739,7 +739,7 @@ export default function Landing() {
 
               <div className="space-y-4 pt-2">
                 <div className="flex items-start gap-3.5">
-                  <div className="w-6 h-6 rounded-md bg-violet-600/20 border border-violet-500/30 flex items-center justify-center text-xs font-bold font-mono text-violet-300 shrink-0 mt-0.5">
+                  <div className="w-6 h-6 rounded-md bg-white/[0.06] border border-white/15 flex items-center justify-center text-xs font-bold font-mono text-zinc-300 shrink-0 mt-0.5">
                     1
                   </div>
                   <div>
@@ -763,7 +763,7 @@ export default function Landing() {
                 </div>
 
                 <div className="flex items-start gap-3.5">
-                  <div className="w-6 h-6 rounded-md bg-indigo-600/20 border border-indigo-500/30 flex items-center justify-center text-xs font-bold font-mono text-indigo-300 shrink-0 mt-0.5">
+                  <div className="w-6 h-6 rounded-md bg-white/[0.06] border border-white/15 flex items-center justify-center text-xs font-bold font-mono text-zinc-300 shrink-0 mt-0.5">
                     3
                   </div>
                   <div>
@@ -826,7 +826,7 @@ export default function Landing() {
                     </div>
                     <div className="p-3 rounded-xl bg-[#0E0E1B] border border-white/10 shadow-inner">
                       <span className="text-[10px] text-zinc-500 uppercase tracking-wider block">Compute Unit</span>
-                      <p className="text-violet-300 font-medium text-xs mt-1">1 Credit / run</p>
+                      <p className="text-zinc-200 font-medium text-xs mt-1">1 Credit / run</p>
                     </div>
                   </div>
                 </div>
@@ -853,7 +853,7 @@ export default function Landing() {
 
           <div className="flex flex-col sm:flex-row items-center justify-center gap-3 pt-4">
             <Link to="/marketplace" className="w-full sm:w-auto">
-              <Button variant="primary" size="lg" className="w-full sm:w-auto px-8 h-11 text-sm font-semibold">
+              <Button variant="primary" size="lg" className="w-full sm:w-auto px-8 h-11 text-sm font-medium">
                 <span>Explore Marketplace</span>
                 <ArrowRight size={15} />
               </Button>

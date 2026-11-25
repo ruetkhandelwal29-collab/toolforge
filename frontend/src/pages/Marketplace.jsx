@@ -12,6 +12,7 @@ import {
   Search as SearchIcon,
   AlertTriangle,
   Sparkles,
+  ChevronDown,
 } from 'lucide-react'
 import apiClient from '../services/apiClient'
 import ToolCard from '../components/marketplace/ToolCard'
@@ -235,16 +236,16 @@ export default function Marketplace() {
               type="button"
               onClick={() => setFeaturedOnly((v) => !v)}
               className={clsx(
-                'inline-flex items-center gap-1.5 h-10 px-3.5 rounded-xl text-xs font-medium transition-all border select-none cursor-pointer tracking-tight active:scale-95',
+                'inline-flex items-center gap-1.5 h-10 px-3.5 rounded-xl text-xs font-medium transition-all border select-none cursor-pointer tracking-tight active:scale-[0.985]',
                 featuredOnly
-                  ? 'bg-white text-black border-white font-semibold shadow-sm'
-                  : 'bg-[#0D0D12] text-zinc-400 border-white/[0.08] hover:text-white hover:border-white/20'
+                  ? 'bg-[#F4F4F5] text-[#09090B] border-white font-medium shadow-sm'
+                  : 'bg-[#101012] text-zinc-400 border-white/[0.08] hover:text-white hover:border-white/20'
               )}
               title="Filter by featured tools"
             >
               <Star
                 size={13}
-                className={featuredOnly ? 'fill-black text-black' : 'text-zinc-500'}
+                className={featuredOnly ? 'fill-[#09090B] text-[#09090B]' : 'text-zinc-500'}
               />
               <span>Featured</span>
             </button>
@@ -257,15 +258,18 @@ export default function Marketplace() {
               <select
                 value={sort}
                 onChange={(e) => setSort(e.target.value)}
-                className="h-10 pl-8 pr-8 text-xs font-medium bg-[#0D0D12] text-[#FAFAFA] border border-white/[0.08] hover:border-white/20 focus:border-white/30 rounded-xl outline-none appearance-none transition-all cursor-pointer tracking-tight shadow-sm"
+                className="h-10 pl-8 pr-8 text-xs font-medium bg-[#101012] text-[#FAFAFA] border border-white/[0.08] hover:border-white/20 focus:border-white/30 rounded-xl outline-none appearance-none transition-all cursor-pointer tracking-tight shadow-sm"
                 aria-label="Sort tools"
               >
                 {SORT_OPTIONS.map((o) => (
-                  <option key={o.value} value={o.value} className="bg-[#0D0D12] text-[#FAFAFA]">
+                  <option key={o.value} value={o.value} className="bg-[#101012] text-[#FAFAFA]">
                     {o.label}
                   </option>
                 ))}
               </select>
+              <div className="absolute right-2.5 pointer-events-none text-zinc-500">
+                <ChevronDown size={12} />
+              </div>
             </div>
 
             {/* Reset Filters CTA */}
@@ -273,7 +277,7 @@ export default function Marketplace() {
               <button
                 type="button"
                 onClick={handleResetFilters}
-                className="inline-flex items-center gap-1.5 h-10 px-3 rounded-xl text-xs font-medium text-zinc-300 hover:text-white bg-[#0D0D12] border border-white/[0.08] hover:border-white/20 active:scale-95 transition-all cursor-pointer tracking-tight"
+                className="inline-flex items-center gap-1.5 h-10 px-3 rounded-xl text-xs font-medium text-zinc-300 hover:text-white bg-[#101012] border border-white/[0.08] hover:border-white/20 active:scale-[0.985] transition-all cursor-pointer tracking-tight"
                 title="Reset all filters"
               >
                 <RotateCcw size={12} />
@@ -299,9 +303,9 @@ export default function Marketplace() {
 
         {/* Error State */}
         {isError && (
-          <div className="card-spotlight rounded-2xl border border-rose-500/30 bg-[#0A0A12]/90 backdrop-blur-xl p-10 text-center max-w-md mx-auto my-12 shadow-[0_0_30px_rgba(239,68,68,0.15)]">
-            <div className="w-12 h-12 rounded-xl bg-rose-950/40 border border-rose-500/30 text-rose-400 flex items-center justify-center mx-auto mb-4 shadow-[0_0_15px_rgba(239,68,68,0.25)]">
-              <AlertTriangle size={22} className="text-rose-400 drop-shadow-[0_0_6px_rgba(239,68,68,0.5)]" />
+          <div className="card-spotlight rounded-2xl border border-rose-500/20 bg-[#101012] p-10 text-center max-w-md mx-auto my-12 shadow-xl">
+            <div className="w-12 h-12 rounded-xl bg-rose-500/10 border border-rose-500/20 text-rose-400 flex items-center justify-center mx-auto mb-4">
+              <AlertTriangle size={22} className="text-rose-400" />
             </div>
             <h3 className="text-base font-semibold text-[#FAFAFA] tracking-tight">
               Could Not Load Tools
@@ -316,7 +320,7 @@ export default function Marketplace() {
             )}
             <button
               onClick={() => refetch()}
-              className="mt-5 inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[#181822] text-zinc-200 hover:text-white border border-white/15 hover:border-white/25 active:scale-95 text-xs font-medium transition-all shadow-sm cursor-pointer"
+              className="mt-5 inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[#161618] text-zinc-200 hover:text-white border border-white/10 hover:border-white/20 active:scale-[0.985] text-xs font-medium transition-all shadow-sm cursor-pointer"
             >
               <RotateCcw size={13} />
               <span>Retry Query</span>
@@ -326,7 +330,7 @@ export default function Marketplace() {
 
         {/* Empty State */}
         {!isLoading && !isError && tools.length === 0 && (
-          <div className="card-spotlight rounded-2xl border border-white/[0.08] bg-[#0A0A12]/80 backdrop-blur-xl p-10 sm:p-14 text-center max-w-lg mx-auto my-10 shadow-[0_0_40px_rgba(0,0,0,0.6)]">
+          <div className="card-spotlight rounded-2xl border border-white/[0.08] bg-[#101012] p-10 sm:p-14 text-center max-w-lg mx-auto my-10 shadow-xl">
             {hasActiveFilters ? (
               <>
                 <div className="w-12 h-12 rounded-xl bg-white/[0.05] border border-white/10 text-zinc-300 flex items-center justify-center mx-auto mb-4 shadow-sm">

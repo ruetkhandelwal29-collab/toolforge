@@ -1,0 +1,145 @@
+name: CI
+
+'on':
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  frontend:
+    name: Frontend (Lint & Build)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: frontend
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 20
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: 'npm'
+          cache-dependency-path: frontend/package-lock.json
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Run linter (oxlint)
+        run: npm run lint
+
+      - name: Build frontend production bundle
+        run: npm run build
+
+  backend:
+    name: Backend (Syntax, Migrations & Schema Audit)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: backend
+
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: toolforge_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 20
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: 'npm'
+          cache-dependency-path: backend/package-lock.json
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Validate JavaScript syntax
+        run: |
+          node --check \
+            server.js \
+            src/app.js \
+            src/config/*.js \
+            src/middleware/*.js \
+            src/routes/*.js \
+            src/services/*.js \
+            src/services/ai/*.js \
+            scripts/*.js
+
+      - name: Enable SSL on test PostgreSQL service
+        run: |
+          echo "Configuring self-signed SSL on PostgreSQL service container..."
+          openssl req -new -x509 -days 365 -nodes -out /tmp/server.crt -keyout /tmp/server.key -subj "/CN=localhost"
+          
+          CONTAINER_ID=$(docker ps -q -f ancestor=postgres:16 | head -n 1)
+          if [ -z "$CONTAINER_ID" ]; then
+            echo "::error::PostgreSQL service container not found"
+            exit 1
+          fi
+          
+          docker cp /tmp/server.crt "${CONTAINER_ID}:/var/lib/postgresql/server.crt"
+          docker cp /tmp/server.key "${CONTAINER_ID}:/var/lib/postgresql/server.key"
+          docker exec -u 0 "${CONTAINER_ID}" chown postgres:postgres /var/lib/postgresql/server.crt /var/lib/postgresql/server.key
+          docker exec -u 0 "${CONTAINER_ID}" chmod 600 /var/lib/postgresql/server.key
+          docker exec -u postgres "${CONTAINER_ID}" psql -U postgres -d toolforge_test -c "ALTER SYSTEM SET ssl = 'on';"
+          docker exec -u postgres "${CONTAINER_ID}" psql -U postgres -d toolforge_test -c "ALTER SYSTEM SET ssl_cert_file = '/var/lib/postgresql/server.crt';"
+          docker exec -u postgres "${CONTAINER_ID}" psql -U postgres -d toolforge_test -c "ALTER SYSTEM SET ssl_key_file = '/var/lib/postgresql/server.key';"
+          docker exec -u postgres "${CONTAINER_ID}" psql -U postgres -d toolforge_test -c "SELECT pg_reload_conf();"
+          echo "✅ PostgreSQL service SSL configured successfully."
+
+      - name: Run database migrations
+        env:
+          DATABASE_URL: postgresql://postgres:postgres@localhost:5432/toolforge_test
+          SUPABASE_URL: https://ci-test.supabase.co
+          SUPABASE_SERVICE_ROLE_KEY: ci-test-service-role-key-not-real
+          SUPABASE_ANON_KEY: ci-test-anon-key-not-real
+          GEMINI_API_KEY: ci-test-gemini-key-not-real
+        run: |
+          echo "Applying migrations in order..."
+          node scripts/migrate.js
+          node scripts/migrate-phase12-workflows.js
+          node scripts/migrate-phase13-agents.js
+          node scripts/migrate-phase13-3-reservations.js
+
+      - name: Run schema integrity audit
+        env:
+          DATABASE_URL: postgresql://postgres:postgres@localhost:5432/toolforge_test
+          SUPABASE_URL: https://ci-test.supabase.co
+          SUPABASE_SERVICE_ROLE_KEY: ci-test-service-role-key-not-real
+          SUPABASE_ANON_KEY: ci-test-anon-key-not-real
+          GEMINI_API_KEY: ci-test-gemini-key-not-real
+        run: |
+          node scripts/audit-phase13-agent-schema.js
+
+      - name: Report third-party integration test status
+        run: |
+          echo "### CI Verification Summary" >> $GITHUB_STEP_SUMMARY
+          echo "- **Static Syntax Check**: Passed (\`node --check\` across all backend modules and scripts)" >> $GITHUB_STEP_SUMMARY
+          echo "- **Database Migrations**: Passed (001 initial, 002 indexes, categories, phase 12 workflows, phase 13 agents, 004 reservations)" >> $GITHUB_STEP_SUMMARY
+          echo "- **Database Schema Integrity**: Passed (tables, constraints, foreign keys, indexes, transactions additive columns)" >> $GITHUB_STEP_SUMMARY
+          echo "- **External Live Integrations**: Live third-party suites (Supabase Auth Admin & Gemini LLM API) are isolated and skipped in CI to prevent production state modification and secret exposure. All local schema, validation, and static contracts verified." >> $GITHUB_STEP_SUMMARY

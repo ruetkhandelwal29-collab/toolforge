@@ -7,37 +7,39 @@ function cn(...inputs) {
 }
 
 const badgeVariants = {
-  default: 'bg-[#12121C]/90 text-zinc-300 border border-white/10 shadow-[0_1px_3px_rgba(0,0,0,0.4)]',
-  brand:   'bg-white/[0.06] text-zinc-200 border border-white/15 shadow-sm',
-  success: 'bg-emerald-500/10 text-emerald-400 border border-emerald-500/30 shadow-[0_0_10px_rgba(16,185,129,0.12)]',
-  warning: 'bg-amber-500/10 text-amber-400 border border-amber-500/30 shadow-[0_0_10px_rgba(245,158,11,0.12)]',
-  danger:  'bg-rose-500/10 text-rose-400 border border-rose-500/30 shadow-[0_0_10px_rgba(244,63,94,0.12)]',
-  cyan:    'bg-zinc-500/10 text-zinc-300 border border-zinc-500/20 shadow-sm',
-  violet:  'bg-violet-500/10 text-violet-300 border border-violet-500/30 shadow-sm',
-  indigo:  'bg-indigo-500/10 text-indigo-300 border border-indigo-500/30 shadow-sm',
-  teal:    'bg-teal-500/10 text-teal-300 border border-teal-500/30 shadow-sm',
+  default: 'bg-[#161618] text-[#F4F4F5] border border-white/10 shadow-sm',
+  brand:   'bg-white/[0.08] text-[#F4F4F5] border border-white/15 shadow-sm',
+  neutral: 'bg-white/[0.04] text-zinc-300 border border-white/10',
+  success: 'bg-white/[0.05] text-zinc-200 border border-white/15',
+  warning: 'bg-white/[0.05] text-zinc-200 border border-white/15',
+  danger:  'bg-white/[0.05] text-zinc-200 border border-white/15',
+  cyan:    'bg-white/[0.05] text-[#F4F4F5] border border-white/10',
+  violet:  'bg-white/[0.05] text-[#F4F4F5] border border-white/10',
+  indigo:  'bg-white/[0.05] text-[#F4F4F5] border border-white/10',
+  teal:    'bg-white/[0.05] text-[#F4F4F5] border border-white/10',
   outline: 'bg-transparent text-zinc-400 border border-white/10 hover:border-white/20',
 
   // Semantic marketplace aliases for backward compatibility
-  free:    'bg-emerald-500/10 text-emerald-400 border border-emerald-500/30 shadow-[0_0_10px_rgba(16,185,129,0.12)]',
-  paid:    'bg-zinc-500/10 text-zinc-300 border border-zinc-500/30 shadow-sm',
-  credits: 'bg-violet-500/10 text-violet-300 border border-violet-500/30 shadow-sm',
+  free:    'bg-white/[0.06] text-zinc-200 border border-white/15 shadow-sm',
+  paid:    'bg-white/[0.05] text-zinc-300 border border-white/10 shadow-sm',
+  credits: 'bg-white/[0.07] text-[#F4F4F5] border border-white/15 shadow-sm',
 }
 
 const dotColors = {
   default: 'bg-zinc-400',
-  brand:   'bg-zinc-300',
-  success: 'bg-emerald-400 shadow-[0_0_6px_#10B981]',
-  warning: 'bg-amber-400 shadow-[0_0_6px_#F59E0B]',
-  danger:  'bg-rose-400 shadow-[0_0_6px_#F43F5E]',
-  cyan:    'bg-zinc-400',
-  violet:  'bg-violet-400',
-  indigo:  'bg-indigo-400',
-  teal:    'bg-teal-400',
+  brand:   'bg-white',
+  neutral: 'bg-zinc-400',
+  success: 'bg-zinc-300',
+  warning: 'bg-zinc-400',
+  danger:  'bg-zinc-400',
+  cyan:    'bg-zinc-300',
+  violet:  'bg-zinc-300',
+  indigo:  'bg-zinc-300',
+  teal:    'bg-zinc-300',
   outline: 'bg-zinc-500',
-  free:    'bg-emerald-400 shadow-[0_0_6px_#10B981]',
+  free:    'bg-zinc-300',
   paid:    'bg-zinc-400',
-  credits: 'bg-violet-400',
+  credits: 'bg-zinc-300',
 }
 
 export const Badge = forwardRef(function Badge(

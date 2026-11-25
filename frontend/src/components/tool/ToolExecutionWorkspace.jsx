@@ -256,7 +256,7 @@ export default function ToolExecutionWorkspace({ tool, onClose }) {
           <div className="space-y-5">
             <div className="flex items-center justify-between pb-3 border-b border-white/[0.08]">
               <h3 className="text-xs font-semibold uppercase tracking-wider text-zinc-400 flex items-center gap-1.5">
-                <Sparkles size={12} className="text-violet-400" />
+                <Sparkles size={12} className="text-zinc-400" />
                 <span>Input Parameters</span>
               </h3>
               <span className="text-[11px] font-mono text-zinc-500">
@@ -380,11 +380,11 @@ export default function ToolExecutionWorkspace({ tool, onClose }) {
               type="submit"
               form="tool-execution-form"
               disabled={executionState === 'executing'}
-              className="btn-sheen pressable w-full inline-flex items-center justify-center gap-2 h-11 px-5 rounded-xl bg-white text-black text-xs font-semibold tracking-tight hover:bg-zinc-200 active:scale-[0.98] transition-all cursor-pointer shadow-md disabled:opacity-40 disabled:cursor-not-allowed"
+              className="btn-sheen pressable w-full inline-flex items-center justify-center gap-2 h-11 px-5 rounded-xl bg-[#F4F4F5] text-[#09090B] text-sm font-medium tracking-tight hover:bg-white active:scale-[0.985] transition-all cursor-pointer border border-white/40 shadow-[inset_0_1px_0_rgba(255,255,255,0.8),0_1px_2px_rgba(0,0,0,0.5)] disabled:opacity-40 disabled:cursor-not-allowed"
             >
               {executionState === 'executing' ? (
                 <>
-                  <Loader2 size={15} className="animate-spin text-black" />
+                  <Loader2 size={15} className="animate-spin text-current" />
                   <span>Executing on Gemini Runtime…</span>
                 </>
               ) : (
@@ -417,7 +417,7 @@ export default function ToolExecutionWorkspace({ tool, onClose }) {
             <div className="flex flex-wrap items-center justify-between gap-3 pb-3 border-b border-white/[0.08]">
               <div className="flex items-center gap-2.5">
                 <span className="text-xs font-semibold uppercase tracking-wider text-zinc-400 flex items-center gap-1.5">
-                  <Terminal size={12} className="text-violet-400" />
+                  <Terminal size={12} className="text-zinc-400" />
                   <span>Execution Output</span>
                 </span>
 
@@ -429,25 +429,25 @@ export default function ToolExecutionWorkspace({ tool, onClose }) {
                   </span>
                 )}
                 {executionState === 'validating' && (
-                  <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-amber-950/40 border border-amber-500/40 text-[10px] font-mono text-amber-300 shadow-[0_0_12px_rgba(245,158,11,0.25)]">
-                    <span className="w-1.5 h-1.5 rounded-full bg-amber-400 animate-pulse" />
+                  <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-white/[0.05] border border-white/15 text-[10px] font-mono text-zinc-300">
+                    <span className="w-1.5 h-1.5 rounded-full bg-zinc-400 animate-pulse" />
                     Validating…
                   </span>
                 )}
                 {executionState === 'executing' && (
-                  <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-violet-950/40 border border-violet-500/40 text-[10px] font-mono text-violet-300 shadow-[0_0_16px_rgba(139,92,246,0.25)]">
-                    <span className="w-1.5 h-1.5 rounded-full bg-violet-400 animate-ping shadow-[0_0_6px_#8B5CF6]" />
+                  <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-white/[0.08] border border-white/20 text-[10px] font-mono text-[#F4F4F5] shadow-sm">
+                    <span className="w-1.5 h-1.5 rounded-full bg-white animate-ping" />
                     Running {(executionDuration / 1000).toFixed(1)}s
                   </span>
                 )}
                 {executionState === 'success' && (
-                  <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-emerald-950/40 border border-emerald-500/40 text-[10px] font-mono text-emerald-300 shadow-[0_0_20px_rgba(16,185,129,0.3)]">
+                  <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-emerald-500/10 border border-emerald-500/30 text-[10px] font-mono text-emerald-400">
                     <CheckCircle2 size={11} className="shadow-sm" />
                     Successful
                   </span>
                 )}
                 {executionState === 'failed' && (
-                  <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-rose-950/40 border border-rose-500/40 text-[10px] font-mono text-rose-300 shadow-[0_0_20px_rgba(239,68,68,0.3)]">
+                  <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-rose-500/10 border border-rose-500/30 text-[10px] font-mono text-rose-400">
                     <AlertCircle size={11} />
                     Failed
                   </span>
@@ -460,7 +460,7 @@ export default function ToolExecutionWorkspace({ tool, onClose }) {
                   <button
                     type="button"
                     onClick={handleCopyOutput}
-                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium bg-white/[0.05] text-zinc-300 hover:text-white border border-white/10 hover:border-white/20 active:scale-95 transition-all cursor-pointer"
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium bg-white/[0.05] text-zinc-300 hover:text-white border border-white/10 hover:border-white/20 active:scale-[0.985] transition-all cursor-pointer"
                   >
                     {copied ? (
                       <>
@@ -478,7 +478,7 @@ export default function ToolExecutionWorkspace({ tool, onClose }) {
                   <button
                     type="button"
                     onClick={handleDownloadOutput}
-                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium bg-white/[0.05] text-zinc-300 hover:text-white border border-white/10 hover:border-white/20 active:scale-95 transition-all cursor-pointer"
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium bg-white/[0.05] text-zinc-300 hover:text-white border border-white/10 hover:border-white/20 active:scale-[0.985] transition-all cursor-pointer"
                     title="Download output file"
                   >
                     <Download size={12} />

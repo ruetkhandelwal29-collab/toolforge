@@ -21,6 +21,7 @@
 import { Router } from 'express'
 import { requireAuth, optionalAuth } from '../middleware/auth.js'
 import { executeLimiter } from '../middleware/rateLimiter.js'
+import { executionIdempotency } from '../middleware/idempotency.js'
 import { z } from 'zod'
 import { query } from '../config/database.js'
 import {
@@ -398,14 +399,22 @@ router.post('/:id/steps', requireAuth, validateUUID('id'), validate(stepsSchema)
 })
 
 // RUN a workflow
-router.post('/:id/run', requireAuth, executeLimiter, validateUUID('id'), validate(runWorkflowSchema), async (req, res, next) => {
-  try {
-    if (!req.user?.id) return res.status(401).json({ error: 'Authentication required' })
-    const { user_inputs } = req.validatedBody
-    const result = await workflowOrchestrator.execute(req.params.id, req.user.id, user_inputs)
-    res.json(result)
-  } catch (err) { next(err) }
-})
+router.post(
+  '/:id/run',
+  requireAuth,
+  executeLimiter,
+  validateUUID('id'),
+  validate(runWorkflowSchema),
+  executionIdempotency({ resourceType: 'workflow', getResourceId: (req) => req.params.id }),
+  async (req, res, next) => {
+    try {
+      if (!req.user?.id) return res.status(401).json({ error: 'Authentication required' })
+      const { user_inputs } = req.validatedBody
+      const result = await workflowOrchestrator.execute(req.params.id, req.user.id, user_inputs)
+      res.json(result)
+    } catch (err) { next(err) }
+  }
+)
 
 // RUN HISTORY for a workflow (owner only)
 router.get('/:id/runs', requireAuth, validateUUID('id'), async (req, res, next) => {

@@ -5,7 +5,7 @@
  */
 import { useState, useMemo } from 'react'
 import { useParams, Link } from 'react-router-dom'
-import { useQuery, useMutation } from '@tanstack/react-query'
+import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import {
   GitBranch, Play, Loader2, CheckCircle2, XCircle, Clock,
   SkipForward, Copy, CheckCheck, ChevronDown, ChevronUp, Coins, Layers
@@ -86,6 +86,7 @@ function StepResultCard({ sr, idx }) {
 export default function WorkflowRunner() {
   const { id } = useParams()
   const { isAuthenticated, profile } = useAuth()
+  const queryClient = useQueryClient()
 
   // Load workflow details
   const { data: wfData, isLoading, isError } = useQuery({
@@ -131,17 +132,33 @@ export default function WorkflowRunner() {
 
   const [userInputs, setUserInputs] = useState({})
   const [runResult, setRunResult]   = useState(null)
+  const [idempotencyKey, setIdempotencyKey] = useState(() =>
+    typeof crypto !== 'undefined' && crypto.randomUUID ? crypto.randomUUID() : null
+  )
 
   const runMutation = useMutation({
-    mutationFn: (inputs) =>
-      apiClient.post(`/api/workflows/${id}/run`, { user_inputs: inputs }).then(r => r.data),
+    mutationFn: (inputs) => {
+      const headers = idempotencyKey ? { 'Idempotency-Key': idempotencyKey } : {}
+      return apiClient.post(`/api/workflows/${id}/run`, { user_inputs: inputs }, { headers }).then(r => r.data)
+    },
     onSuccess: (data) => {
       setRunResult(data)
+      if (typeof crypto !== 'undefined' && crypto.randomUUID) {
+        setIdempotencyKey(crypto.randomUUID())
+      }
+      queryClient.invalidateQueries({ queryKey: ['credits'] })
+      queryClient.invalidateQueries({ queryKey: ['credit-transactions'] })
+      queryClient.invalidateQueries({ queryKey: ['run-history'] })
+      queryClient.invalidateQueries({ queryKey: ['workflow-runs', id] })
       if (data.status === 'completed') toast.success('Workflow completed!')
       else if (data.status === 'partial') toast.error('Workflow partially completed — one or more steps failed.')
       else toast.error('Workflow failed.')
     },
-    onError: err => toast.error(err.message || 'Execution failed'),
+    onError: err => {
+      queryClient.invalidateQueries({ queryKey: ['credits'] })
+      queryClient.invalidateQueries({ queryKey: ['credit-transactions'] })
+      toast.error(err.message || 'Execution failed')
+    },
   })
 
   if (isLoading) return <div className="flex justify-center py-20"><LoadingSpinner size="lg" /></div>

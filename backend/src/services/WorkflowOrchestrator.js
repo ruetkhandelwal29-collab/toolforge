@@ -72,8 +72,11 @@ export async function recoverStaleRuns(maxAgeMinutes = 10) {
        SET status = 'failed',
            error_msg = 'Execution interrupted or timed out',
            completed_at = NOW()
-       WHERE status = 'running'
-         AND (started_at < NOW() - ($1 || ' minutes')::interval OR started_at IS NULL)
+       WHERE (
+         (status = 'running' AND (started_at < NOW() - ($1 || ' minutes')::interval OR started_at IS NULL))
+         OR
+         (status = 'pending' AND created_at < NOW() - ($1 || ' minutes')::interval)
+       )
        RETURNING id`,
       [maxAgeMinutes]
     )

@@ -276,7 +276,7 @@ export default function AdminDashboard() {
       {/* Header */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-8">
         <div>
-          <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-purple-900/40 border border-purple-800 text-purple-300 text-xs font-semibold mb-2">
+          <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-white/[0.06] border border-white/15 text-zinc-300 text-xs font-semibold mb-2">
             <ShieldAlert size={13} /> Platform Administration
           </div>
           <h1 className="text-3xl font-extrabold text-white tracking-tight">Admin Studio</h1>
@@ -320,9 +320,9 @@ export default function AdminDashboard() {
         <div className="card p-4">
           <div className="flex items-center justify-between text-gray-400 mb-1">
             <span className="text-xs font-medium">Pending Agents</span>
-            <Bot size={16} className={(stats?.pending_agents ?? 0) > 0 ? 'text-purple-400' : 'text-gray-500'} />
+            <Bot size={16} className={(stats?.pending_agents ?? 0) > 0 ? 'text-zinc-200' : 'text-gray-500'} />
           </div>
-          <p className={`text-2xl font-bold ${(stats?.pending_agents ?? 0) > 0 ? 'text-purple-300' : 'text-white'}`}>
+          <p className="text-2xl font-bold text-white">
             {statsLoading ? '…' : stats?.pending_agents ?? 0}
           </p>
           <p className="text-[11px] text-gray-500 mt-0.5">awaiting review</p>
@@ -379,7 +379,7 @@ export default function AdminDashboard() {
           <Bot size={16} />
           Agent Moderation
           {(stats?.pending_agents ?? 0) > 0 && (
-            <span className="px-1.5 py-0.2 bg-purple-500/20 text-purple-300 border border-purple-500/40 text-xs rounded-full">
+            <span className="px-1.5 py-0.2 bg-white/[0.08] text-zinc-300 border border-white/20 text-xs rounded-full">
               {stats.pending_agents}
             </span>
           )}
@@ -579,7 +579,7 @@ export default function AdminDashboard() {
                         {agent.status === 'rejected' && <Badge variant="danger">Rejected</Badge>}
                         {!agent.is_published && <span className="badge bg-white/5 text-gray-400 text-xs">Draft</span>}
 
-                        <span className="badge bg-purple-900/40 text-purple-300 text-xs">
+                        <span className="badge bg-white/[0.06] text-zinc-300 border border-white/10 text-xs">
                           {agent.capabilities_count} {agent.capabilities_count === 1 ? 'Capability' : 'Capabilities'}
                         </span>
                         <span className="badge bg-brand-900/40 text-brand-300 text-xs">
@@ -1283,7 +1283,7 @@ export default function AdminDashboard() {
           <div className="card max-w-2xl w-full p-6 space-y-5 border-white/10 shadow-2xl my-8">
             <div className="flex items-center justify-between border-b border-white/5 pb-3">
               <div className="flex items-center gap-2">
-                <Bot size={20} className="text-purple-400" />
+                <Bot size={20} className="text-zinc-400" />
                 <h3 className="text-base font-bold text-white">
                   Agent Review: {reviewingAgent?.name || 'Loading…'}
                 </h3>
@@ -1310,7 +1310,7 @@ export default function AdminDashboard() {
                   </div>
                   <div>
                     <span className="text-gray-500 block text-[10px] uppercase">AI Model</span>
-                    <span className="text-purple-300 font-mono">{reviewingAgent.model_name}</span>
+                    <span className="text-zinc-200 font-mono">{reviewingAgent.model_name}</span>
                   </div>
                   <div>
                     <span className="text-gray-500 block text-[10px] uppercase">Limits</span>

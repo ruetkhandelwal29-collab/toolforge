@@ -212,9 +212,9 @@ export default function CreatorDashboard() {
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 sm:py-10 space-y-8">
         {/* Non-destructive preview notice when in preview mode */}
         {usePreview && (
-          <div className="card-spotlight p-4 rounded-2xl bg-[#0A0A12]/80 backdrop-blur-md border border-amber-500/30 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs shadow-[0_0_20px_rgba(245,158,11,0.15)]">
+          <div className="card-spotlight p-4 rounded-2xl bg-[#0A0A12]/80 backdrop-blur-md border border-amber-500/20 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs">
             <div className="flex items-center gap-2.5">
-              <span className="w-2 h-2 rounded-full bg-amber-400 shadow-[0_0_6px_#F59E0B] animate-pulse" />
+              <span className="w-2 h-2 rounded-full bg-amber-400 animate-pulse" />
               <span className="font-mono text-amber-200 font-medium">
                 {isCreator ? 'Non-Destructive Visual Preview Mode (Read-Only)' : 'Developer Studio Preview (User Account)'}
               </span>
@@ -228,7 +228,7 @@ export default function CreatorDashboard() {
               {!isCreator && isAuthenticated && (
                 <Link
                   to="/dashboard"
-                  className="px-3 py-1 rounded-lg text-[11px] font-semibold bg-gradient-to-r from-violet-600 to-indigo-600 text-white hover:from-violet-500 hover:to-indigo-500 transition-all shadow-[0_0_12px_rgba(139,92,246,0.3)]"
+                  className="btn-sheen px-3 py-1 rounded-lg text-[11px] font-medium tracking-tight bg-[#F4F4F5] text-[#09090B] hover:bg-white active:scale-[0.985] transition-all"
                 >
                   Apply in Dashboard →
                 </Link>
@@ -244,14 +244,14 @@ export default function CreatorDashboard() {
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 pb-6 border-b border-white/[0.08]">
           <div>
             <div className="flex items-center gap-2 mb-1.5">
-              <span className="inline-flex items-center gap-1.5 px-3 py-0.5 rounded-full bg-violet-950/40 border border-violet-500/30 text-[11px] font-mono text-violet-300 shadow-[0_0_10px_rgba(139,92,246,0.2)]">
-                <Sparkles size={11} className="text-violet-400" />
+              <span className="inline-flex items-center gap-1.5 px-3 py-0.5 rounded-full bg-white/[0.05] border border-white/10 text-[11px] font-mono text-zinc-300">
+                <Sparkles size={11} className="text-zinc-400" />
                 Developer Studio
               </span>
               <span className="text-zinc-600 font-mono text-xs">•</span>
               <span className="text-xs font-mono text-zinc-400">@{profile?.username || 'creator'}</span>
             </div>
-            <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-transparent bg-clip-text bg-gradient-to-r from-white via-zinc-100 to-violet-200">
+            <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-[#F4F4F5]">
               Creator Dashboard
             </h1>
             <p className="text-xs sm:text-sm text-zinc-400 mt-1 leading-relaxed tracking-tight">
@@ -281,7 +281,7 @@ export default function CreatorDashboard() {
 
             <Link
               to="/creator/tools/new"
-              className="btn-sheen pressable inline-flex items-center gap-1.5 h-9 px-4 rounded-xl bg-white text-black text-xs font-semibold tracking-tight hover:bg-zinc-200 active:scale-[0.98] transition-all shadow-md cursor-pointer"
+              className="btn-sheen pressable inline-flex items-center gap-1.5 h-9 px-4 rounded-xl bg-[#F4F4F5] text-[#09090B] text-xs font-medium tracking-tight hover:bg-white active:scale-[0.985] transition-all border border-white/40 shadow-[inset_0_1px_0_rgba(255,255,255,0.8),0_1px_2px_rgba(0,0,0,0.5)] cursor-pointer"
             >
               <Plus size={14} />
               <span>Create Tool</span>
@@ -348,11 +348,11 @@ export default function CreatorDashboard() {
           <div className="card-spotlight p-5 rounded-2xl bg-[#0A0A12]/80 backdrop-blur-xl border border-white/[0.08] space-y-2 shadow-[0_0_30px_rgba(0,0,0,0.4)]">
             <div className="flex items-center justify-between text-zinc-400">
               <span className="text-[11px] font-semibold uppercase tracking-wider">Total Tools</span>
-              <div className="w-8 h-8 rounded-xl bg-violet-950/40 border border-violet-500/30 flex items-center justify-center text-violet-400 shadow-[0_0_10px_rgba(139,92,246,0.2)]">
+              <div className="w-8 h-8 rounded-xl bg-white/[0.05] border border-white/10 flex items-center justify-center text-zinc-300">
                 <Layers size={14} />
               </div>
             </div>
-            <p className="text-2xl font-bold font-mono text-transparent bg-clip-text bg-gradient-to-r from-white to-violet-200">{lifetime.total_tools}</p>
+            <p className="text-2xl font-bold font-mono text-[#F4F4F5]">{lifetime.total_tools}</p>
             <div className="flex items-center gap-2 text-[11px] text-zinc-400 font-mono pt-1">
               <span className="text-emerald-400 font-medium">{lifetime.published_tools} published</span>
               <span>•</span>
@@ -380,11 +380,11 @@ export default function CreatorDashboard() {
           <div className="card-spotlight p-5 rounded-2xl bg-[#0A0A12]/80 backdrop-blur-xl border border-white/[0.08] space-y-2 shadow-[0_0_30px_rgba(0,0,0,0.4)]">
             <div className="flex items-center justify-between text-zinc-400">
               <span className="text-[11px] font-semibold uppercase tracking-wider">Credits Metered</span>
-              <div className="w-8 h-8 rounded-xl bg-indigo-950/40 border border-indigo-500/30 flex items-center justify-center text-indigo-400 shadow-[0_0_10px_rgba(99,102,241,0.2)]">
+              <div className="w-8 h-8 rounded-xl bg-white/[0.05] border border-white/10 flex items-center justify-center text-zinc-300">
                 <Coins size={14} />
               </div>
             </div>
-            <p className="text-2xl font-bold font-mono text-violet-300">
+            <p className="text-2xl font-bold font-mono text-[#F4F4F5]">
               {Number(lifetime.total_credits_earned).toFixed(2)}{' '}
               <span className="text-xs font-normal text-zinc-400">cr</span>
             </p>
@@ -397,7 +397,7 @@ export default function CreatorDashboard() {
           <div className="card-spotlight p-5 rounded-2xl bg-[#0A0A12]/80 backdrop-blur-xl border border-white/[0.08] space-y-2 shadow-[0_0_30px_rgba(0,0,0,0.4)]">
             <div className="flex items-center justify-between text-zinc-400">
               <span className="text-[11px] font-semibold uppercase tracking-wider">Community Rating</span>
-              <div className="w-8 h-8 rounded-xl bg-amber-950/40 border border-amber-500/30 flex items-center justify-center text-amber-400 shadow-[0_0_10px_rgba(245,158,11,0.2)]">
+              <div className="w-8 h-8 rounded-xl bg-amber-950/40 border border-amber-500/30 flex items-center justify-center text-amber-400">
                 <Star size={14} />
               </div>
             </div>
@@ -408,7 +408,7 @@ export default function CreatorDashboard() {
               <span className="text-xs text-zinc-500 font-mono">/ 5.0</span>
             </div>
             <div className="flex items-center gap-1.5 text-[11px] text-zinc-400 font-mono pt-1">
-              <Star size={11} className="text-amber-400 fill-amber-400 drop-shadow-[0_0_4px_rgba(245,158,11,0.6)]" />
+              <Star size={11} className="text-amber-400 fill-amber-400" />
               <span>{lifetime.total_reviews} verified reviews</span>
             </div>
           </div>
@@ -422,14 +422,14 @@ export default function CreatorDashboard() {
               <div className="flex items-center justify-between pb-2 border-b border-white/[0.08]">
                 <div>
                   <h2 className="text-xs font-semibold text-zinc-400 uppercase tracking-wider flex items-center gap-2">
-                    <TrendingUp size={13} className="text-violet-400" />
+                    <TrendingUp size={13} className="text-zinc-400" />
                     <span>Execution Telemetry Trends</span>
                   </h2>
                   <p className="text-xs text-zinc-400 mt-0.5">
                     Daily runs recorded across your published AI tools ({period})
                   </p>
                 </div>
-                <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-emerald-950/40 border border-emerald-500/30 text-[10px] font-mono text-emerald-300 shadow-[0_0_8px_rgba(16,185,129,0.2)]">
+                <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-emerald-950/40 border border-emerald-500/30 text-[10px] font-mono text-emerald-300">
                   <CheckCircle2 size={11} />
                   <span>99.4% Runtime Success</span>
                 </span>
@@ -466,7 +466,7 @@ export default function CreatorDashboard() {
               <div>
                 <div className="pb-2 border-b border-white/[0.08]">
                   <h2 className="text-xs font-semibold text-zinc-400 uppercase tracking-wider flex items-center gap-2">
-                    <Coins size={13} className="text-indigo-400" />
+                    <Coins size={13} className="text-zinc-400" />
                     <span>Compute Allocation Telemetry</span>
                   </h2>
                   <p className="text-xs text-zinc-400 mt-0.5">
@@ -478,7 +478,7 @@ export default function CreatorDashboard() {
                   <div className="p-3.5 rounded-xl bg-[#101018]/90 border border-white/[0.08] space-y-2 text-xs">
                     <div className="flex justify-between items-center">
                       <span className="text-zinc-400">Total Compute Units Metered</span>
-                      <span className="font-mono font-semibold text-violet-300">
+                      <span className="font-mono font-semibold text-[#F4F4F5]">
                         {usePreview ? '636.00' : Number(earnings?.summary?.gross_credits || 0).toFixed(2)} cr
                       </span>
                     </div>
@@ -539,7 +539,7 @@ export default function CreatorDashboard() {
                   value={search}
                   onChange={(e) => setSearch(e.target.value)}
                   placeholder="Filter by name or description…"
-                  className="w-56 h-8 pl-8 pr-3 text-xs rounded-xl bg-[#101018] text-[#FAFAFA] placeholder:text-zinc-600 border border-white/[0.08] hover:border-violet-500/40 focus:border-violet-500 focus:ring-1 focus:ring-violet-500/20 outline-none transition-all"
+                  className="w-56 h-8 pl-8 pr-3 text-xs rounded-xl bg-[#101018] text-[#FAFAFA] placeholder:text-zinc-600 border border-white/[0.08] hover:border-white/20 focus:border-white/40 focus:ring-1 focus:ring-white/20 outline-none transition-all"
                 />
               </div>
 
@@ -547,7 +547,7 @@ export default function CreatorDashboard() {
               <select
                 value={statusFilter}
                 onChange={(e) => setStatusFilter(e.target.value)}
-                className="h-8 px-2.5 text-xs rounded-xl bg-[#101018] text-[#FAFAFA] border border-white/[0.08] hover:border-violet-500/40 focus:border-violet-500 outline-none cursor-pointer transition-all"
+                className="h-8 px-2.5 text-xs rounded-xl bg-[#101018] text-[#FAFAFA] border border-white/[0.08] hover:border-white/20 focus:border-white/40 outline-none cursor-pointer transition-all"
               >
                 <option value="all" className="bg-[#0A0A12]">All Statuses</option>
                 <option value="published" className="bg-[#0A0A12]">Published</option>
@@ -558,7 +558,7 @@ export default function CreatorDashboard() {
               <select
                 value={sortBy}
                 onChange={(e) => setSortBy(e.target.value)}
-                className="h-8 px-2.5 text-xs rounded-xl bg-[#101018] text-[#FAFAFA] border border-white/[0.08] hover:border-violet-500/40 focus:border-violet-500 outline-none cursor-pointer transition-all"
+                className="h-8 px-2.5 text-xs rounded-xl bg-[#101018] text-[#FAFAFA] border border-white/[0.08] hover:border-white/20 focus:border-white/40 outline-none cursor-pointer transition-all"
               >
                 <option value="runs" className="bg-[#0A0A12]">Most Runs</option>
                 <option value="earnings" className="bg-[#0A0A12]">Most Credits</option>
@@ -747,7 +747,7 @@ export default function CreatorDashboard() {
                           {/* Edit Tool */}
                           <Link
                             to={`/creator/tools/${tool.id}/edit${tool.is_sample ? '?preview=sample' : ''}`}
-                            className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-[#FAFAFA] text-[#090909] hover:bg-[#E4E4E7] transition-colors text-[11px] font-semibold tracking-tight"
+                            className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-white/[0.06] hover:bg-white/[0.12] text-zinc-200 hover:text-white border border-white/10 active:scale-[0.985] transition-all text-[11px] font-medium tracking-tight"
                           >
                             <Edit size={11} />
                             <span>Edit</span>

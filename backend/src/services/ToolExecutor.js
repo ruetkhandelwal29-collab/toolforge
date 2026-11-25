@@ -1,5 +1,4 @@
-import { query } from '../config/database.js'
-import { getProvider } from './ai/ProviderRegistry.js'
+import { query, getClient } from '../config/database.js'
 import { creditService } from './CreditService.js'
 import { z } from 'zod'
 
@@ -129,43 +128,59 @@ export class ToolExecutor {
     const isPaid = tool.pricing_type === 'credits' || tool.pricing_type === 'paid'
     const creditCost = isPaid ? Math.max(Number(tool.credits_per_run) || 1, 1) : 0
 
-    let creditDeduction = null
-    if (creditCost > 0) {
-      // Deduct credits BEFORE executing AI call. Throws 402 if insufficient.
-      creditDeduction = await creditService.deductCredits(userId, creditCost, {
-        toolId,
-        creatorId: tool.creator_id,
-      })
-    }
-
     const prompt = renderPrompt(tool.prompt_template, inputs, schema)
 
-    const runInsert = await query(
-      `INSERT INTO tool_runs (tool_id, user_id, inputs, status, provider, model)
-       VALUES ($1, $2, $3, 'running', $4, $5) RETURNING id`,
-      [toolId, userId, JSON.stringify(inputs), tool.provider, tool.model]
-    )
-    const runId = runInsert.rows[0].id
+    // Atomic execution setup: insert tool_run in 'running' state, deduct credits,
+    // and link transaction record within a single database transaction.
+    // Releases client and commits before calling external AI model.
+    let runId
+    let creditDeduction = null
 
-    // Associate transaction with the created tool run
-    if (creditDeduction?.transactionId) {
-      await query(
-        'UPDATE transactions SET tool_run_id = $1 WHERE id = $2',
-        [runId, creditDeduction.transactionId]
+    const client = await getClient()
+    try {
+      await client.query('BEGIN')
+
+      const runInsert = await client.query(
+        `INSERT INTO tool_runs (tool_id, user_id, inputs, status, provider, model)
+         VALUES ($1, $2, $3, 'running', $4, $5) RETURNING id`,
+        [toolId, userId, JSON.stringify(inputs), tool.provider, tool.model]
       )
+      runId = runInsert.rows[0].id
+
+      if (creditCost > 0) {
+        creditDeduction = await creditService.deductCredits(
+          userId,
+          creditCost,
+          {
+            toolId,
+            creatorId: tool.creator_id,
+            toolRunId: runId,
+          },
+          client
+        )
+      }
+
+      await client.query('COMMIT')
+    } catch (setupErr) {
+      await client.query('ROLLBACK')
+      throw setupErr
+    } finally {
+      client.release()
     }
 
     const start = Date.now()
 
     try {
+      const { getProvider } = await import('./ai/ProviderRegistry.js')
       const provider = getProvider(tool.provider)
       const result = await provider.run({ model: tool.model, prompt, config: tool.config ?? {} })
       const duration = Date.now() - start
       const output = { text: result.text, image: result.image }
+      const effectiveModel = result.model || tool.model
 
       await query(
-        `UPDATE tool_runs SET status = 'completed', outputs = $1, tokens_used = $2, duration_ms = $3 WHERE id = $4`,
-        [JSON.stringify(output), result.tokens_used ?? 0, duration, runId]
+        `UPDATE tool_runs SET status = 'completed', outputs = $1, tokens_used = $2, duration_ms = $3, model = $4 WHERE id = $5`,
+        [JSON.stringify(output), result.tokens_used ?? 0, duration, effectiveModel, runId]
       )
       await query('UPDATE tools SET run_count = run_count + 1 WHERE id = $1', [toolId])
 
@@ -175,9 +190,11 @@ export class ToolExecutor {
         tokensUsed: result.tokens_used,
         creditsCharged: creditCost,
         remainingCredits: creditDeduction?.newBalance,
+        model: effectiveModel,
       }
     } catch (err) {
-      await query(`UPDATE tool_runs SET status = 'failed', error_msg = $1 WHERE id = $2`, [err.message, runId])
+      const duration = Date.now() - start
+      await query(`UPDATE tool_runs SET status = 'failed', error_msg = $1, duration_ms = $2 WHERE id = $3`, [err.message, duration, runId])
 
       // Automatic refund on execution failure
       if (creditCost > 0) {
@@ -190,5 +207,61 @@ export class ToolExecutor {
 
       throw err
     }
+  }
+}
+
+/**
+ * Recover stale or interrupted tool runs left in 'running' or 'pending' state
+ * (e.g. from an unhandled process termination or server restart).
+ *
+ * @param {number} maxAgeMinutes - Maximum age before a tool run is declared stale
+ * @returns {Promise<number>} Count of recovered tool runs
+ */
+export async function recoverStaleToolRuns(maxAgeMinutes = 10) {
+  try {
+    const staleRes = await query(
+      `UPDATE tool_runs
+       SET status = 'failed',
+           error_msg = 'Execution interrupted by server termination',
+           duration_ms = COALESCE(duration_ms, EXTRACT(EPOCH FROM (NOW() - created_at))::int * 1000)
+       WHERE status IN ('running', 'pending')
+         AND (created_at < NOW() - ($1 || ' minutes')::interval)
+       RETURNING id, user_id, tool_id`,
+      [maxAgeMinutes]
+    )
+
+    if (staleRes.rows.length === 0) {
+      return 0
+    }
+
+    for (const run of staleRes.rows) {
+      try {
+        // Check if credits were deducted for this run
+        const txRes = await query(
+          `SELECT amount FROM transactions
+           WHERE tool_run_id = $1 AND status = 'completed' AND user_id = $2
+           LIMIT 1`,
+          [run.id, run.user_id]
+        )
+
+        if (txRes.rows.length > 0) {
+          const amount = Number(txRes.rows[0].amount) || 0
+          if (amount > 0) {
+            await creditService.refundCredits(run.user_id, amount, {
+              toolId: run.tool_id,
+              toolRunId: run.id,
+              reason: 'server_interruption_recovery',
+            })
+          }
+        }
+      } catch (refundErr) {
+        console.error(`[ToolRecovery] Failed to refund tool run ${run.id}:`, refundErr.message)
+      }
+    }
+
+    return staleRes.rows.length
+  } catch (err) {
+    console.error('recoverStaleToolRuns error:', err.message)
+    return 0
   }
 }

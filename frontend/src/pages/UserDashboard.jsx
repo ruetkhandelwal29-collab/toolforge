@@ -72,7 +72,7 @@ export default function UserDashboard() {
                 <h1 className="text-xl sm:text-2xl font-bold text-[#FAFAFA] tracking-tight">
                   {profile?.full_name ?? profile?.username}
                 </h1>
-                <Badge variant="violet" size="sm" dot>
+                <Badge variant="brand" size="sm" dot>
                   {profile?.role ?? 'user'}
                 </Badge>
               </div>
@@ -182,7 +182,7 @@ export default function UserDashboard() {
                         <div
                           className={`w-8 h-8 rounded-lg flex items-center justify-center shrink-0 border ${
                             isRefund
-                              ? 'bg-purple-500/10 text-purple-300 border-purple-500/25'
+                              ? 'bg-white/[0.06] text-zinc-300 border-white/15'
                               : isDebit
                               ? 'bg-amber-500/10 text-amber-400 border-amber-500/20'
                               : 'bg-emerald-500/10 text-emerald-400 border-emerald-500/20'
@@ -215,7 +215,7 @@ export default function UserDashboard() {
                         <p
                           className={`text-xs sm:text-sm font-semibold tracking-tight ${
                             isRefund
-                              ? 'text-purple-300'
+                              ? 'text-zinc-200'
                               : isDebit
                               ? 'text-amber-400'
                               : 'text-emerald-400'
@@ -252,7 +252,7 @@ export default function UserDashboard() {
           <section>
             <div className="flex items-center justify-between mb-4">
               <h2 className="text-base font-semibold text-white tracking-tight flex items-center gap-2">
-                <History size={16} className="text-indigo-400" />
+                <History size={16} className="text-zinc-400" />
                 <span>Recent Runs</span>
               </h2>
               {historyData?.runs?.length > 0 && (
@@ -289,7 +289,7 @@ export default function UserDashboard() {
                     <div className="min-w-0 flex-1">
                       <Link
                         to={`/tools/${run.tool_slug}`}
-                        className="text-xs sm:text-sm font-medium text-white hover:text-indigo-300 transition-colors truncate block tracking-tight"
+                        className="text-xs sm:text-sm font-medium text-white hover:text-zinc-300 transition-colors truncate block tracking-tight"
                       >
                         {run.tool_name}
                       </Link>
@@ -350,7 +350,7 @@ export default function UserDashboard() {
           </div>
 
           {/* Account Details Card */}
-          <div className="card-spotlight rounded-2xl bg-[#0A0A12]/80 backdrop-blur-xl border border-white/[0.08] p-5 space-y-4 shadow-[0_0_30px_rgba(0,0,0,0.4)]">
+          <div className="card-spotlight rounded-2xl bg-[#101012] border border-white/[0.08] p-5 space-y-4 shadow-xl">
             <h3 className="text-xs font-semibold uppercase tracking-wider text-zinc-300">
               Account Overview
             </h3>
@@ -367,7 +367,7 @@ export default function UserDashboard() {
               </div>
               <div className="flex justify-between py-1 border-b border-white/[0.04]">
                 <span className="text-zinc-500">Total runs</span>
-                <span className="text-violet-300 font-mono font-medium">{historyData?.runs?.length ?? 0}</span>
+                <span className="text-zinc-200 font-mono font-medium">{historyData?.runs?.length ?? 0}</span>
               </div>
               <div className="flex justify-between py-1">
                 <span className="text-zinc-500">Saved favorites</span>

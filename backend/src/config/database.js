@@ -1,11 +1,26 @@
 import pg from 'pg'
-import { env } from './env.js'
+import { env, resolveDatabaseUrl } from './env.js'
+import { resolveSslConfig } from './ssl.js'
+import { assertTestEnvironmentSafety, assertRuntimeEnvironmentSafety } from './environmentGuard.js'
 
 const { Pool } = pg
 
+// Fail-closed safety validation BEFORE database pool instantiation
+if (process.env.NODE_ENV === 'test' || env.NODE_ENV === 'test') {
+  assertTestEnvironmentSafety(process.env)
+} else {
+  assertRuntimeEnvironmentSafety(process.env)
+}
+
+const isStaging = env.NODE_ENV === 'staging' || process.env.APP_ENV === 'staging'
+export const sslConfig = resolveSslConfig(process.env, isStaging)
+
+// Resolve dedicated application connection string fail-closed
+export const databaseUrl = resolveDatabaseUrl(process.env)
+
 export const pool = new Pool({
-  connectionString: env.DATABASE_URL,
-  ssl: { rejectUnauthorized: false }, // Supabase requires SSL; free tier cert may not match
+  connectionString: databaseUrl,
+  ssl: sslConfig,
   max: 5,                  // Low cap — Supabase transaction pooler multiplexes; large local pools waste quota
   idleTimeoutMillis: 10000, // Release idle connections after 10 s (before Supabase drops them at ~30 s)
   connectionTimeoutMillis: 30000,

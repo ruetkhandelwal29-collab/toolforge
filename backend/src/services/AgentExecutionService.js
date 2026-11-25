@@ -15,8 +15,11 @@
  *   9. Safe stale run recovery without leaving runs indefinitely in 'running'.
  */
 
-import { query } from '../config/database.js'
+import { query, getClient } from '../config/database.js'
 import { creditService } from './CreditService.js'
+import { ToolExecutor } from './ToolExecutor.js'
+import { WorkflowOrchestrator, estimateWorkflowCost, getWorkflowWithSteps } from './WorkflowOrchestrator.js'
+import { agentPlanner } from './ai/AgentPlanner.js'
 
 const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 
@@ -39,6 +42,8 @@ export class AgentExecutionService {
   constructor(options = {}) {
     this.defaultTimeoutMs = options.defaultTimeoutMs || 120_000 // 2 minutes
     this.maxAllowedTimeoutMs = options.maxAllowedTimeoutMs || 300_000 // 5 minutes
+    this.toolExecutor = new ToolExecutor()
+    this.workflowOrchestrator = new WorkflowOrchestrator()
   }
 
   /**
@@ -332,13 +337,24 @@ export class AgentExecutionService {
     }
 
     const stepsRes = await query(
-      `SELECT id, step_order, step_type, capability_id, thought, status,
-              action_output, duration_ms, credits_charged, started_at, completed_at
-       FROM agent_run_steps
-       WHERE agent_run_id = $1
-       ORDER BY step_order ASC`,
+      `SELECT s.id, s.step_order, s.step_type, s.capability_id, s.thought, s.action_input,
+              s.action_output, s.status, s.error_msg, s.duration_ms, s.credits_charged,
+              s.started_at, s.completed_at,
+              ac.label AS capability_label, ac.capability_type,
+              t.name AS tool_name, w.name AS workflow_name
+       FROM agent_run_steps s
+       LEFT JOIN agent_capabilities ac ON ac.id = s.capability_id
+       LEFT JOIN tools t ON t.id = ac.tool_id
+       LEFT JOIN workflows w ON w.id = ac.workflow_id
+       WHERE s.agent_run_id = $1
+       ORDER BY s.step_order ASC`,
       [runId]
     )
+
+    const sanitizedSteps = stepsRes.rows.map(s => ({
+      ...s,
+      error_msg: s.error_msg ? sanitizeErrorMessage(s.error_msg) : null,
+    }))
 
     return {
       id: run.id,
@@ -357,7 +373,7 @@ export class AgentExecutionService {
       started_at: run.started_at,
       completed_at: run.completed_at,
       created_at: run.created_at,
-      steps: stepsRes.rows,
+      steps: sanitizedSteps,
     }
   }
 
@@ -493,10 +509,11 @@ export class AgentExecutionService {
   async checkBudgetSafety(runId, estimatedCost = 0) {
     const run = await this.getActiveRun(runId)
     const cost = Math.max(Number(estimatedCost) || 0, 0)
-    const maxBudget = Number(run.agent_snapshot?.agent?.max_budget_credits) || 50
+    const maxBudget = Number(run.agent_snapshot?.execution_limits?.max_budget_credits ?? run.agent_snapshot?.agent?.max_budget_credits) || 50
     const currentTotal = Number(run.credits_total) || 0
+    const currentReserved = Number(run.credits_reserved) || 0
 
-    if (currentTotal + cost > maxBudget) {
+    if (currentTotal + currentReserved + cost > maxBudget) {
       const err = new Error(`Agent credit budget exceeded. Current: ${currentTotal}, Required: ${cost}, Max Budget: ${maxBudget}`)
       err.status = 400
       err.code = 'AGENT_BUDGET_EXCEEDED'
@@ -516,7 +533,179 @@ export class AgentExecutionService {
     return {
       allowed: true,
       currentCreditsTotal: currentTotal,
+      currentReserved,
       maxBudget,
+    }
+  }
+
+  /**
+   * Atomically reserve budget for an upcoming capability execution.
+   * Uses a short database transaction with row-level locking (FOR UPDATE).
+   * Prevents concurrent actions from exceeding max_budget_credits.
+   *
+   * @param {string} runId - UUID of the agent run
+   * @param {number} costToReserve - Cost in credits to reserve
+   * @returns {Promise<{ reserved: boolean, reservedAmount: number }>}
+   */
+  async reserveBudget(runId, costToReserve) {
+    const cost = Math.max(Number(costToReserve) || 0, 0)
+    if (cost === 0) {
+      return { reserved: true, reservedAmount: 0 }
+    }
+
+    const client = await getClient()
+    try {
+      await client.query('BEGIN')
+      const res = await client.query(
+        `SELECT id, user_id, status, credits_total, credits_reserved, agent_snapshot
+         FROM agent_runs
+         WHERE id = $1
+         FOR UPDATE`,
+        [runId]
+      )
+
+      if (res.rows.length === 0) {
+        const err = new Error('Agent run not found')
+        err.status = 404
+        throw err
+      }
+
+      const run = res.rows[0]
+      if (run.status !== 'running') {
+        const err = new Error(`Cannot reserve budget: run is in "${run.status}" state`)
+        err.status = 409
+        throw err
+      }
+
+      const maxBudget = Number(run.agent_snapshot?.execution_limits?.max_budget_credits ?? run.agent_snapshot?.agent?.max_budget_credits) || 50
+      const currentTotal = Number(run.credits_total) || 0
+      const currentReserved = Number(run.credits_reserved) || 0
+
+      if (currentTotal + currentReserved + cost > maxBudget) {
+        const err = new Error(`Agent credit budget exceeded. Current total: ${currentTotal}, reserved: ${currentReserved}, requested: ${cost}, max budget: ${maxBudget}`)
+        err.status = 400
+        err.code = 'AGENT_BUDGET_EXCEEDED'
+        throw err
+      }
+
+      // Pre-check user's actual spendable credit balance
+      const balance = await creditService.getBalance(run.user_id)
+      if (balance < cost) {
+        const err = new Error(`Insufficient user credits for agent action. Required: ${cost}, Available: ${balance}`)
+        err.status = 402
+        err.code = 'INSUFFICIENT_CREDITS'
+        throw err
+      }
+
+      await client.query(
+        `UPDATE agent_runs
+         SET credits_reserved = credits_reserved + $1
+         WHERE id = $2`,
+        [cost, runId]
+      )
+
+      await client.query('COMMIT')
+      return {
+        reserved: true,
+        reservedAmount: cost,
+        currentTotal,
+        newReserved: currentReserved + cost,
+        maxBudget,
+      }
+    } catch (err) {
+      await client.query('ROLLBACK')
+      throw err
+    } finally {
+      client.release()
+    }
+  }
+
+  /**
+   * Atomically reconcile a budget reservation with actual charged credits.
+   * Releases the reserved amount and commits actualCreditsCharged to credits_total.
+   *
+   * @param {string} runId - UUID of the agent run
+   * @param {number} reservedAmount - Amount previously reserved
+   * @param {number} actualCreditsCharged - Trustworthy server-reported amount charged
+   */
+  async reconcileBudget(runId, reservedAmount, actualCreditsCharged = 0) {
+    const toRelease = Math.max(Number(reservedAmount) || 0, 0)
+    const toCharge = Math.max(Number(actualCreditsCharged) || 0, 0)
+
+    const client = await getClient()
+    try {
+      await client.query('BEGIN')
+      const res = await client.query(
+        `SELECT id, credits_total, credits_reserved
+         FROM agent_runs
+         WHERE id = $1
+         FOR UPDATE`,
+        [runId]
+      )
+
+      if (res.rows.length === 0) {
+        const err = new Error('Agent run not found')
+        err.status = 404
+        throw err
+      }
+
+      const current = res.rows[0]
+      const actualRelease = Math.min(toRelease, Number(current.credits_reserved) || 0)
+
+      await client.query(
+        `UPDATE agent_runs
+         SET credits_reserved = GREATEST(0, credits_reserved - $1),
+             credits_total = credits_total + $2
+         WHERE id = $3`,
+        [actualRelease, toCharge, runId]
+      )
+
+      await client.query('COMMIT')
+      return {
+        reconciled: true,
+        releasedAmount: actualRelease,
+        chargedAmount: toCharge,
+      }
+    } catch (err) {
+      await client.query('ROLLBACK')
+      throw err
+    } finally {
+      client.release()
+    }
+  }
+
+  /**
+   * Release reserved budget without charging credits (e.g. on execution failure or abort).
+   *
+   * @param {string} runId - UUID of the agent run
+   * @param {number} reservedAmount - Amount to release
+   */
+  async releaseBudget(runId, reservedAmount) {
+    const toRelease = Math.max(Number(reservedAmount) || 0, 0)
+    if (toRelease === 0) return
+
+    const client = await getClient()
+    try {
+      await client.query('BEGIN')
+      const res = await client.query(
+        `SELECT id, credits_reserved FROM agent_runs WHERE id = $1 FOR UPDATE`,
+        [runId]
+      )
+      if (res.rows.length > 0) {
+        const actualRelease = Math.min(toRelease, Number(res.rows[0].credits_reserved) || 0)
+        if (actualRelease > 0) {
+          await client.query(
+            `UPDATE agent_runs SET credits_reserved = GREATEST(0, credits_reserved - $1) WHERE id = $2`,
+            [actualRelease, runId]
+          )
+        }
+      }
+      await client.query('COMMIT')
+    } catch (err) {
+      await client.query('ROLLBACK')
+      throw err
+    } finally {
+      client.release()
     }
   }
 
@@ -543,7 +732,9 @@ export class AgentExecutionService {
       throw err
     }
 
-    if (order > maxSteps) {
+    const isConclusion = stepType === 'final_answer'
+    const limit = isConclusion ? maxSteps + 1 : maxSteps
+    if (order > limit) {
       const err = new Error(`Step limit exceeded. Agent is configured for at most ${maxSteps} steps.`)
       err.status = 400
       err.code = 'MAX_STEPS_EXCEEDED'
@@ -629,15 +820,15 @@ export class AgentExecutionService {
     const updatedStep = stepUpdate.rows[0]
 
     // Atomically increment parent run counters
+    // Note: credits_total is managed atomically by reserveBudget/reconcileBudget
+    // to prevent double-counting against max_budget_credits.
     await query(
       `UPDATE agent_runs
        SET steps_count = steps_count + 1,
-           tokens_used = tokens_used + $1,
-           credits_total = credits_total + $2
-       WHERE id = $3`,
+           tokens_used = tokens_used + $1
+       WHERE id = $2`,
       [
         Math.max(Number(tokensUsed) || 0, 0),
-        Math.max(Number(creditsCharged) || 0, 0),
         updatedStep.agent_run_id,
       ]
     )
@@ -771,6 +962,7 @@ export class AgentExecutionService {
       `UPDATE agent_runs
        SET status = 'failed',
            error_msg = $1,
+           credits_reserved = 0,
            completed_at = NOW()
        WHERE id = $2 AND status = 'running'
        RETURNING *`,
@@ -809,6 +1001,7 @@ export class AgentExecutionService {
       `UPDATE agent_runs
        SET status = 'timeout',
            error_msg = $1,
+           credits_reserved = 0,
            completed_at = NOW()
        WHERE id = $2 AND status = 'running'
        RETURNING *`,
@@ -834,10 +1027,10 @@ export class AgentExecutionService {
   }
 
   /**
-   * Recover stale or interrupted agent runs left in 'running' state
+   * Recover stale or interrupted agent runs left in 'running' or 'pending' state
    * (e.g. from an unhandled process termination or server restart).
    *
-   * @param {number} maxAgeMinutes - Maximum age before a running job is declared stale
+   * @param {number} maxAgeMinutes - Maximum age before a job is declared stale
    * @returns {Promise<number>} Count of recovered runs
    */
   async recoverStaleRuns(maxAgeMinutes = 15) {
@@ -846,9 +1039,13 @@ export class AgentExecutionService {
         `UPDATE agent_runs
          SET status = 'timeout',
              error_msg = 'Execution interrupted or timed out',
+             credits_reserved = 0,
              completed_at = NOW()
-         WHERE status = 'running'
-           AND (started_at < NOW() - ($1 || ' minutes')::interval OR started_at IS NULL)
+         WHERE (
+           (status = 'running' AND (started_at < NOW() - ($1 || ' minutes')::interval OR started_at IS NULL))
+           OR
+           (status = 'pending' AND created_at < NOW() - ($1 || ' minutes')::interval)
+         )
          RETURNING id`,
         [maxAgeMinutes]
       )
@@ -870,6 +1067,294 @@ export class AgentExecutionService {
       console.error('recoverStaleRuns error:', err)
       return 0
     }
+  }
+
+  /**
+   * Securely dispatch an authorized capability action (tool or workflow).
+   * Enforces:
+   *   1. Live capability revalidation.
+   *   2. Atomic budget reservation before execution.
+   *   3. Execution via existing trusted services (ToolExecutor / WorkflowOrchestrator).
+   *   4. Atomic budget reconciliation with actual charged credits.
+   *   5. Budget release on failure.
+   *
+   * @param {string} runId - UUID of the agent run
+   * @param {Object} capability - Capability metadata from snapshot
+   * @param {Object} inputs - Validated inputs for the action
+   * @param {string} userId - UUID of the authenticated user
+   * @returns {Promise<Object>} Execution result { output, tokensUsed, durationMs, creditsCharged, toolRunId, workflowRunId }
+   */
+  async dispatchCapability(runId, capability, inputs, userId) {
+    // 1. Re-verify capability eligibility live
+    await this.verifyCapabilityDispatch(runId, capability.id)
+
+    if (capability.capability_type === 'tool') {
+      const isPaid = capability.pricing_type === 'credits' || capability.pricing_type === 'paid'
+      const creditCost = isPaid ? Math.max(Number(capability.credits_per_run) || 1, 1) : 0
+
+      // 2. Reserve budget atomically
+      await this.reserveBudget(runId, creditCost)
+
+      const start = Date.now()
+      try {
+        // 3. Execute tool via ToolExecutor (handles real user credit deduction & refunds)
+        const execResult = await this.toolExecutor.execute(capability.target_id, userId, inputs)
+        const duration = Date.now() - start
+
+        // 4. Reconcile budget
+        await this.reconcileBudget(runId, creditCost, execResult.creditsCharged || 0)
+
+        return {
+          output: execResult.output,
+          tokensUsed: execResult.tokensUsed || 0,
+          durationMs: duration,
+          creditsCharged: execResult.creditsCharged || 0,
+          toolRunId: execResult.runId,
+          workflowRunId: null,
+        }
+      } catch (err) {
+        // 5. Release reserved budget on failure
+        await this.releaseBudget(runId, creditCost)
+        throw err
+      }
+    }
+
+    if (capability.capability_type === 'workflow') {
+      const wf = await getWorkflowWithSteps(capability.target_id)
+      if (!wf || !Array.isArray(wf.steps) || wf.steps.length === 0) {
+        const err = new Error('Workflow capability cannot be dispatched: workflow has no steps.')
+        err.status = 400
+        throw err
+      }
+
+      const costBound = estimateWorkflowCost(wf.steps)
+
+      // Reserve total workflow cost bound
+      await this.reserveBudget(runId, costBound)
+
+      const start = Date.now()
+      try {
+        const wfResult = await this.workflowOrchestrator.execute(capability.target_id, userId, inputs)
+        const duration = Date.now() - start
+
+        await this.reconcileBudget(runId, costBound, wfResult.creditsTotal || 0)
+
+        const finalStep = wfResult.stepResults?.[wfResult.stepResults.length - 1]
+        const output = finalStep?.output || `Workflow "${wf.name}" completed successfully.`
+
+        return {
+          output,
+          tokensUsed: 0,
+          durationMs: duration,
+          creditsCharged: wfResult.creditsTotal || 0,
+          toolRunId: null,
+          workflowRunId: wfResult.workflowRunId,
+        }
+      } catch (err) {
+        await this.releaseBudget(runId, costBound)
+        throw err
+      }
+    }
+
+    throw new Error(`Unsupported capability_type: ${capability.capability_type}`)
+  }
+
+  /**
+   * Main autonomous execution engine.
+   * Loops through planner decisions, step persistence, capability dispatch, and final answer.
+   *
+   * @param {string} runId - UUID of the agent run
+   * @returns {Promise<Object>} Execution result { runId, status, finalResult, stepsCount }
+   */
+  async executeRun(runId) {
+    if (!isValidUUID(runId)) {
+      const err = new Error('Invalid run ID format.')
+      err.status = 400
+      throw err
+    }
+
+    // 1. Atomically claim run from pending or running
+    const claimRes = await query(
+      `UPDATE agent_runs
+       SET status = 'running',
+           started_at = COALESCE(started_at, NOW())
+       WHERE id = $1 AND status IN ('pending', 'running')
+       RETURNING *`,
+      [runId]
+    )
+
+    if (claimRes.rows.length === 0) {
+      const checkRes = await query('SELECT status FROM agent_runs WHERE id = $1', [runId])
+      const current = checkRes.rows[0]?.status || 'not_found'
+      const err = new Error(`Cannot execute run: run is currently in "${current}" state.`)
+      err.status = 409
+      throw err
+    }
+
+    const run = claimRes.rows[0]
+    const snapshot = run.agent_snapshot
+    const maxSteps = Number(snapshot.execution_limits?.max_steps ?? snapshot.agent?.max_steps) || 10
+
+    // Load any existing completed steps (for resumption / tracking)
+    const existingStepsRes = await query(
+      `SELECT * FROM agent_run_steps WHERE agent_run_id = $1 ORDER BY step_order ASC`,
+      [runId]
+    )
+
+    const stepHistory = existingStepsRes.rows.map(s => ({
+      stepOrder: s.step_order,
+      stepType: s.step_type,
+      capabilityId: s.capability_id,
+      actionInput: s.action_input,
+      actionOutput: s.action_output,
+      thought: s.thought,
+      status: s.status,
+    }))
+
+    let currentStepOrder = stepHistory.length + 1
+
+    try {
+      while (currentStepOrder <= maxSteps) {
+        // Check deadline
+        await this.getActiveRun(runId)
+
+        // Planner decision
+        const decision = await agentPlanner.planNextStep({
+          goal: run.goal,
+          agent: snapshot.agent,
+          capabilities: snapshot.capabilities,
+          stepHistory,
+        })
+
+        // If final_answer decided
+        if (decision.action === 'final_answer') {
+          const step = await this.createStep(runId, {
+            stepOrder: currentStepOrder,
+            stepType: 'final_answer',
+            thought: decision.thought,
+            actionInput: {},
+          })
+
+          await this.completeStep(step.id, {
+            actionOutput: decision.finalAnswer,
+            tokensUsed: decision.tokensUsed || 0,
+          })
+
+          await this.completeRun(runId, decision.finalAnswer)
+          return {
+            runId,
+            status: 'completed',
+            finalResult: decision.finalAnswer,
+            stepsCount: currentStepOrder,
+          }
+        }
+
+        // If call_capability decided
+        if (decision.action === 'call_capability') {
+          const cap = decision.capability
+          const stepType = cap.capability_type === 'workflow' ? 'workflow_call' : 'tool_call'
+
+          const step = await this.createStep(runId, {
+            stepOrder: currentStepOrder,
+            stepType,
+            capabilityId: cap.id,
+            thought: decision.thought,
+            actionInput: decision.inputs,
+          })
+
+          try {
+            const dispatchRes = await this.dispatchCapability(runId, cap, decision.inputs, run.user_id)
+
+            await this.completeStep(step.id, {
+              actionOutput: dispatchRes.output,
+              tokensUsed: (decision.tokensUsed || 0) + (dispatchRes.tokensUsed || 0),
+              durationMs: dispatchRes.durationMs,
+              creditsCharged: dispatchRes.creditsCharged,
+              toolRunId: dispatchRes.toolRunId,
+              workflowRunId: dispatchRes.workflowRunId,
+            })
+
+            stepHistory.push({
+              stepOrder: currentStepOrder,
+              stepType,
+              capabilityId: cap.id,
+              label: cap.label || cap.target_name,
+              actionInput: decision.inputs,
+              actionOutput: dispatchRes.output,
+              thought: decision.thought,
+              status: 'completed',
+            })
+          } catch (execErr) {
+            await this.failStep(step.id, {
+              errorMsg: execErr.message,
+              tokensUsed: decision.tokensUsed || 0,
+            })
+
+            stepHistory.push({
+              stepOrder: currentStepOrder,
+              stepType,
+              capabilityId: cap.id,
+              label: cap.label || cap.target_name,
+              actionInput: decision.inputs,
+              actionOutput: `Action failed: ${execErr.message}`,
+              thought: decision.thought,
+              status: 'failed',
+            })
+          }
+        }
+
+        currentStepOrder++
+      }
+
+      // Max steps exhausted without final answer
+      // Generate final summary from partial results
+      const finalSummary = await agentPlanner.generateFinalSummary({
+        goal: run.goal,
+        agent: snapshot.agent,
+        stepHistory,
+      })
+
+      const finalStep = await this.createStep(runId, {
+        stepOrder: currentStepOrder,
+        stepType: 'final_answer',
+        thought: 'Generated final answer upon reaching max step limit',
+        actionInput: {},
+      })
+
+      await this.completeStep(finalStep.id, {
+        actionOutput: finalSummary.finalAnswer,
+        tokensUsed: finalSummary.tokensUsed || 0,
+      })
+
+      await this.completeRun(runId, finalSummary.finalAnswer)
+      return {
+        runId,
+        status: 'completed',
+        finalResult: finalSummary.finalAnswer,
+        stepsCount: currentStepOrder,
+      }
+
+    } catch (fatalErr) {
+      // In case of fatal planning error, fail run safely
+      await this.failRun(runId, fatalErr.message)
+      throw fatalErr
+    }
+  }
+
+  /**
+   * Process-local asynchronous execution worker.
+   * Triggers executeRun in the background without blocking the HTTP response.
+   *
+   * @param {string} runId - UUID of the agent run
+   */
+  runWorker(runId) {
+    setTimeout(async () => {
+      try {
+        await this.executeRun(runId)
+      } catch (err) {
+        console.error(`[AgentWorker] Run ${runId} execution error:`, err.message)
+      }
+    }, 150)
   }
 }
 

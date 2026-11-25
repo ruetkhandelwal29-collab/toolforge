@@ -5,6 +5,7 @@ import { query } from '../config/database.js'
 import { requireAuth, optionalAuth } from '../middleware/auth.js'
 import { requireRole } from '../middleware/requireRole.js'
 import { validate } from '../middleware/validate.js'
+import { isOperational } from '../config/providers.js'
 
 const router = Router()
 
@@ -134,7 +135,9 @@ const createToolSchema = z.object({
   long_description: z.string().optional(),
   category_id:      z.number().int().positive(),
   tool_type:        z.enum(['text','image','audio','video','other']),
-  provider:         z.string().min(1),
+  provider:         z.string().min(1).refine(p => isOperational(p), {
+    message: 'Selected AI provider is coming soon and not currently operational. Please choose Google Gemini.',
+  }),
   model:            z.string().min(1),
   prompt_template:  z.string().min(5),
   input_schema:     z.array(inputFieldSchema).default([]),
@@ -158,7 +161,9 @@ const updateToolSchema = z.object({
   long_description: z.string().optional().nullable(),
   category_id:      z.number().int().positive().optional(),
   tool_type:        z.enum(['text','image','audio','video','other']).optional(),
-  provider:         z.string().min(1).optional(),
+  provider:         z.string().min(1).refine(p => isOperational(p), {
+    message: 'Selected AI provider is coming soon and not currently operational. Please choose Google Gemini.',
+  }).optional(),
   model:            z.string().min(1).optional(),
   prompt_template:  z.string().min(5).optional(),
   input_schema:     z.array(inputFieldSchema).optional(),

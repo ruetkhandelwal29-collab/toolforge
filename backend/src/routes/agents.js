@@ -16,10 +16,11 @@ import { Router } from 'express'
 import { z } from 'zod'
 import slugify from 'slugify'
 import { query } from '../config/database.js'
-import { requireAuth } from '../middleware/auth.js'
+import { requireAuth, optionalAuth } from '../middleware/auth.js'
 import { requireRole } from '../middleware/requireRole.js'
 import { agentExecutionService } from '../services/AgentExecutionService.js'
 import { executeLimiter } from '../middleware/rateLimiter.js'
+import { executionIdempotency } from '../middleware/idempotency.js'
 
 const router = Router()
 
@@ -46,7 +47,7 @@ const createAgentSchema = z.object({
   slug:               z.string().trim().max(140).optional(),
   avatar_url:         z.string().url('Invalid avatar URL').max(1000).optional().or(z.literal('')).nullable(),
   provider:           z.enum(['gemini']).default('gemini'),
-  model:              z.string().trim().min(1).max(100).default('gemini-3.8-flash'),
+  model:              z.string().trim().min(1).max(100).default('gemini-3.5-flash-lite'),
   pricing_type:       z.enum(['free', 'credits']).default('free'),
   credits_per_run:    z.number().int().min(0, 'Credits per run cannot be negative').default(0),
   max_steps:          z.number().int().min(1, 'max_steps must be at least 1').max(30, 'max_steps cannot exceed 30').default(10),
@@ -91,6 +92,7 @@ const addCapabilitySchema = z.object({
 const runAgentSchema = z.object({
   goal:   z.string().trim().min(1, 'Goal is required').max(5000, 'Goal must be at most 5000 characters'),
   inputs: z.record(z.unknown()).optional().default({}),
+  sync:   z.boolean().optional().default(false),
 }).strict()
 
 // Helper to generate unique slug
@@ -158,6 +160,143 @@ router.post('/', requireAuth, requireRole('creator', 'admin'), async (req, res, 
 })
 
 // ---------------------------------------------------------------------------
+// 1B. GET /api/agents (and /api/agents/public) — Discover published & approved agents
+// ---------------------------------------------------------------------------
+const ALLOWED_SORT = {
+  popular: 'a.run_count DESC',
+  newest:  'a.created_at DESC',
+  name:    'a.name ASC',
+}
+
+router.get('/', optionalAuth, async (req, res, next) => {
+  try {
+    const { q, sort = 'popular', pricing, limit = 24, offset = 0 } = req.query
+    const orderBy = ALLOWED_SORT[sort] ?? ALLOWED_SORT.popular
+    const params = []
+    const conditions = [
+      'a.is_published = TRUE',
+      'a.is_approved = TRUE',
+      "a.status = 'published'",
+      '(p.is_active IS NULL OR p.is_active = TRUE)',
+    ]
+
+    if (q) {
+      params.push(`%${q}%`)
+      conditions.push(`(a.name ILIKE $${params.length} OR a.description ILIKE $${params.length})`)
+    }
+
+    if (pricing === 'free') {
+      conditions.push("a.pricing_type = 'free'")
+    } else if (pricing === 'credits') {
+      conditions.push("a.pricing_type = 'credits'")
+    }
+
+    const where = conditions.join(' AND ')
+
+    const countRes = await query(
+      `SELECT COUNT(DISTINCT a.id)
+       FROM agents a
+       JOIN profiles p ON p.id = a.creator_id
+       WHERE ${where}`,
+      params
+    )
+
+    params.push(Math.min(parseInt(limit, 10) || 24, 100))
+    const limitIdx = params.length
+    params.push(Math.max(parseInt(offset, 10) || 0, 0))
+    const offsetIdx = params.length
+
+    const sql = `
+      SELECT a.id, a.creator_id, a.name, a.slug, a.description, a.avatar_url,
+             a.provider, a.model, a.pricing_type, a.credits_per_run,
+             a.max_steps, a.max_budget_credits, a.is_featured, a.run_count,
+             a.created_at, a.updated_at,
+             p.username AS creator_username,
+             p.avatar_url AS creator_avatar_url,
+             COALESCE(COUNT(ac.id), 0)::int AS capabilities_count
+      FROM agents a
+      JOIN profiles p ON p.id = a.creator_id
+      LEFT JOIN agent_capabilities ac ON ac.agent_id = a.id AND ac.is_enabled = TRUE
+      WHERE ${where}
+      GROUP BY a.id, p.id
+      ORDER BY ${orderBy}
+      LIMIT $${limitIdx} OFFSET $${offsetIdx}
+    `
+
+    const result = await query(sql, params)
+
+    res.json({
+      agents: result.rows,
+      total: Number(countRes.rows[0].count),
+    })
+  } catch (err) { next(err) }
+})
+
+// Alias /public to /
+router.get('/public', (req, res, next) => {
+  req.url = '/'
+  router.handle(req, res, next)
+})
+
+// ---------------------------------------------------------------------------
+// 1C. GET /api/agents/user/runs — List current authenticated user's agent executions
+// ---------------------------------------------------------------------------
+router.get('/user/runs', requireAuth, async (req, res, next) => {
+  try {
+    const userId = req.user.id
+    const limit = Math.min(parseInt(req.query.limit || 20, 10), 100)
+    const offset = Math.max(parseInt(req.query.offset || 0, 10), 0)
+    const { status, q } = req.query
+
+    const params = [userId]
+    const conditions = ['r.user_id = $1']
+
+    if (status && status !== 'all') {
+      params.push(status)
+      conditions.push(`r.status = $${params.length}`)
+    }
+
+    if (q) {
+      params.push(`%${q}%`)
+      conditions.push(`(r.goal ILIKE $${params.length} OR a.name ILIKE $${params.length})`)
+    }
+
+    const where = conditions.join(' AND ')
+
+    const countRes = await query(
+      `SELECT COUNT(*)
+       FROM agent_runs r
+       JOIN agents a ON a.id = r.agent_id
+       WHERE ${where}`,
+      params
+    )
+
+    params.push(limit)
+    const limitIdx = params.length
+    params.push(offset)
+    const offsetIdx = params.length
+
+    const result = await query(
+      `SELECT r.id, r.agent_id, a.name AS agent_name, a.slug AS agent_slug,
+              a.avatar_url AS agent_avatar_url,
+              r.goal, r.status, r.credits_total, r.steps_count, r.tokens_used,
+              r.started_at, r.completed_at, r.created_at
+       FROM agent_runs r
+       JOIN agents a ON a.id = r.agent_id
+       WHERE ${where}
+       ORDER BY r.created_at DESC
+       LIMIT $${limitIdx} OFFSET $${offsetIdx}`,
+      params
+    )
+
+    res.json({
+      runs: result.rows,
+      total: Number(countRes.rows[0].count),
+    })
+  } catch (err) { next(err) }
+})
+
+// ---------------------------------------------------------------------------
 // 2. GET /api/agents/mine — List authenticated creator's agents
 // ---------------------------------------------------------------------------
 router.get('/mine', requireAuth, requireRole('creator', 'admin'), async (req, res, next) => {
@@ -194,7 +333,13 @@ router.get('/runs/:runId', requireAuth, validateUUID('runId'), async (req, res, 
 // ---------------------------------------------------------------------------
 // 2C. POST /api/agents/:id/run — Request execution of an agent
 // ---------------------------------------------------------------------------
-router.post('/:id/run', requireAuth, executeLimiter, validateUUID('id'), async (req, res, next) => {
+router.post(
+  '/:id/run',
+  requireAuth,
+  executeLimiter,
+  validateUUID('id'),
+  executionIdempotency({ resourceType: 'agent', getResourceId: (req) => req.params.id }),
+  async (req, res, next) => {
   try {
     const parseResult = runAgentSchema.safeParse(req.body)
     if (!parseResult.success) {
@@ -203,21 +348,47 @@ router.post('/:id/run', requireAuth, executeLimiter, validateUUID('id'), async (
         issues: parseResult.error.issues.map(i => ({ path: i.path.join('.'), message: i.message })),
       })
     }
-    const { goal } = parseResult.data
+    const { goal, inputs, sync } = parseResult.data
+    const isSync = sync === true || req.query.sync === 'true'
 
-    // Initialize and persist run in 'pending' status (truthful lifecycle prior to planner)
+    if (isSync) {
+      // Synchronous execution: initialize run in running state, execute synchronously
+      const { run } = await agentExecutionService.startRun(
+        req.params.id,
+        req.user.id,
+        { goal, inputs },
+        req.profile?.role
+      )
+      const executionResult = await agentExecutionService.executeRun(run.id)
+      const fullRun = await agentExecutionService.getRunDetails(
+        run.id,
+        req.user.id,
+        req.profile?.role
+      )
+
+      return res.status(200).json({
+        run: fullRun,
+        result: executionResult,
+        message: 'Agent execution completed.',
+      })
+    }
+
+    // Default: asynchronous queued execution
     const { run } = await agentExecutionService.queueRun(
       req.params.id,
       req.user.id,
-      { goal },
+      { goal, inputs },
       req.profile?.role
     )
+
+    // Trigger process-local autonomous worker
+    agentExecutionService.runWorker(run.id)
 
     res.status(202).json({
       run_id: run.id,
       status: run.status,
       goal: run.goal,
-      message: 'Agent run request accepted and queued. Autonomous execution planner is scheduled for subsequent phase.',
+      message: 'Agent run request accepted and queued for execution.',
       created_at: run.created_at,
     })
   } catch (err) { next(err) }
@@ -226,7 +397,7 @@ router.post('/:id/run', requireAuth, executeLimiter, validateUUID('id'), async (
 // ---------------------------------------------------------------------------
 // 3. GET /api/agents/:id — Retrieve an agent and its capabilities
 // ---------------------------------------------------------------------------
-router.get('/:id', requireAuth, validateUUID('id'), async (req, res, next) => {
+router.get('/:id', optionalAuth, validateUUID('id'), async (req, res, next) => {
   try {
     const agentRes = await query(
       `SELECT a.*,
@@ -244,7 +415,7 @@ router.get('/:id', requireAuth, validateUUID('id'), async (req, res, next) => {
     }
 
     const agent = agentRes.rows[0]
-    const isOwner = agent.creator_id === req.user.id
+    const isOwner = req.user ? agent.creator_id === req.user.id : false
     const isAdmin = req.profile?.role === 'admin'
 
     // Authorization check:
@@ -280,6 +451,12 @@ router.get('/:id', requireAuth, validateUUID('id'), async (req, res, next) => {
     const capabilities = (!isOwner && !isAdmin)
       ? capRes.rows.filter(c => c.is_enabled)
       : capRes.rows
+
+    // Security & IP protection: Redact internal system prompt and internal config for non-owners
+    if (!isOwner && !isAdmin) {
+      delete agent.system_prompt
+      delete agent.config
+    }
 
     res.json({ agent: { ...agent, capabilities } })
   } catch (err) { next(err) }
@@ -441,12 +618,9 @@ router.patch('/:id/publish', requireAuth, requireRole('creator', 'admin'), valid
     }
 
     // Moderation rule: Creator publication never silently approves the agent.
-    // If admin is publishing, admin can also approve. For creators, existing approval is preserved or kept false.
-    let isApproved = agent.is_approved
-    if (isAdmin && isPublishing) {
-      isApproved = true
-    }
-
+    // All newly published agents require administrative review through /api/admin/agents.
+    // Preserves existing approval if already approved and not substantively modified.
+    const isApproved = agent.is_approved
     const newStatus = isPublishing ? 'published' : 'draft'
 
     const result = await query(
