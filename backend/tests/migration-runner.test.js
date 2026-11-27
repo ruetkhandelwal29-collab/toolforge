@@ -25,6 +25,7 @@ import {
   MIGRATION_EXECUTION_ROLES,
   MIGRATION_STAGE,
   MIGRATION_ADVISORY_LOCK_KEYS,
+  MIGRATION_EXECUTION_LOCK_KEYS,
   ALLOWED_STAGING_SSLMODES,
   ALLOWED_STAGING_QUERY_PARAMS,
   EXPECTED_STAGING_DATABASE,
@@ -111,6 +112,11 @@ class MockPgClient {
     }
 
     if (trimmed.includes('pg_catalog.pg_try_advisory_lock')) {
+      const isExecutionLock = params && params[1] === MIGRATION_EXECUTION_LOCK_KEYS.key2
+      if (isExecutionLock) {
+        this.executionLockAcquireCalls = (this.executionLockAcquireCalls || 0) + 1
+        return { rows: [{ acquired: true }] }
+      }
       this.lockAcquireCalls += 1
       if (!this.lockAcquiredResult || (this.sharedLockState.heldBy && this.sharedLockState.heldBy !== this.clientId)) {
         return { rows: [{ acquired: false }] }
@@ -120,6 +126,11 @@ class MockPgClient {
     }
 
     if (trimmed.includes('pg_catalog.pg_advisory_unlock')) {
+      const isExecutionLock = params && params[1] === MIGRATION_EXECUTION_LOCK_KEYS.key2
+      if (isExecutionLock) {
+        this.executionLockReleaseCalls = (this.executionLockReleaseCalls || 0) + 1
+        return { rows: [{ unlocked: true }] }
+      }
       this.lockReleaseCalls += 1
       if (!this.lockUnlockResult) {
         return { rows: [{ unlocked: false }] }

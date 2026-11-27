@@ -4,7 +4,7 @@
 **Project:** ToolForge — Enterprise AI Marketplace & Runtime  
 **Workspace:** `C:\Users\ruetk\OneDrive\Desktop\Ai-SaaS`  
 **Milestone:** A — Secure Database Foundation (Task M-A.5)  
-**Date:** November 24, 2026  
+**Date:** November 25, 2026  
 **Status:** OPERATIONAL SPECIFICATION & SECURITY PROTOCOL  
 
 ---
@@ -80,41 +80,63 @@ Execute with explicit opt-in and secure destination:
 node backend/scripts/provision-credentials.js --staging --confirm-provisioning --output-file /secure/path/staging-credentials.env
 ```
 *Execution Protocol:*
-1. Enforces `--confirm-provisioning` and verifies destination `--output-file` does NOT already exist (refuses overwrite by default).
-2. Connects to `db.eprbvagxxbkxwozgedkx.supabase.co:5432` as `postgres`.
-3. Verifies session identity (`session_user === current_user === 'postgres'`) and staging database name (`postgres`).
-4. Queries `pg_roles` to verify `toolforge_migrator` and `toolforge_app` exist and have `rolcanlogin = true` and `rolsuper = false`.
-5. Generates 256-bit URL-safe cryptographic passwords via `crypto.randomBytes(32)` (`[A-Za-z0-9_-]`).
-6. **Strict ACL-Before-Write Preparation:** Creates an empty temporary file exclusively (`'wx'`), applies restrictive Windows NTFS ACLs via `icacls /inheritance:r /grant:r "%USERNAME%:F"`, and verifies that broad groups (`Everyone`, `BUILTIN\Users`, `Users`, `Authenticated Users`) are absent on the empty file.
-7. **Secret Writing & Flushing:** Only after successful ACL verification, writes credentials to the empty temporary file, flushes to disk via `fsyncSync`, and verifies file permissions post-write.
-8. **Delivery-Before-Transaction:** Atomically delivers the verified credential file to the final destination path (`--output-file`) **before** opening the database transaction.
+1. **Opt-in & Collision Guard:** Enforces `--confirm-provisioning` and asserts destination `--output-file` does NOT already exist (refuses overwrite by default).
+2. **Connection & Identity Verification:** Connects to `db.eprbvagxxbkxwozgedkx.supabase.co:5432` as `postgres`. Verifies session identity (`session_user === current_user === 'postgres'`) and staging database name (`postgres`).
+3. **Target Role Validation:** Queries `pg_roles` to verify `toolforge_migrator` and `toolforge_app` exist and have `rolcanlogin = true` and `rolsuper = false`.
+4. **Cryptographic Password Generation:** Generates 256-bit URL-safe cryptographic passwords via `crypto.randomBytes(32)` (`[A-Za-z0-9_-]`).
+5. **Strict ACL-Before-Write Preparation:** Creates an empty temporary file exclusively (`'wx'`), applies restrictive Windows NTFS ACLs via `icacls /inheritance:r /grant:r "%USERNAME%:F"`, and parses discrete ACEs via `parseWindowsAcl` to verify that broad groups (`Everyone`, `BUILTIN\Users`, `Users`, `Authenticated Users`) and unapproved principals are absent on the empty file.
+6. **Secret Writing & Flushing:** Only after successful ACL verification, writes credentials to the empty temporary file, flushes to disk via `fsyncSync`, and verifies file permissions post-write.
+7. **Atomic No-Replace Hard-Link Delivery:** Atomically links the verified credential file to the final destination path (`--output-file`) using `fs.linkSync` on the same directory/filesystem. If destination exists, `linkSync` fails with `EEXIST` leaving destination untouched and refusing silent overwrite.
+8. **Final Delivered File Verification:** Verifies file permissions on the delivered destination file (`verifyWindowsAcl` on Windows, `0600` on POSIX) and records file identity (`deliveredIno`).
 9. **Atomic Database Mutation:**
    - `BEGIN`
    - `ALTER ROLE "toolforge_migrator" WITH PASSWORD '...'`
    - `ALTER ROLE "toolforge_app" WITH PASSWORD '...'`
    - `COMMIT`
-10. **Failure & Ambiguous Outcome Handling:**
-    - If database mutation fails before `COMMIT`: issues `ROLLBACK` and securely removes the newly created credential file at `--output-file`.
+10. **Rollback & Ambiguous Outcome Handling:**
+    - If database mutation fails before `COMMIT`: issues `ROLLBACK` and safely removes the newly created credential file only after asserting `stat(outputPath).ino === deliveredIno` (never blindly unlinks a replaced file).
     - If failure occurs during `COMMIT` (**ambiguous commit outcome**): preserves the credential file at `--output-file` to prevent permanent credential loss, and logs `[AMBIGUOUS COMMIT OUTCOME]` with operator reconciliation instructions.
-11. Logs success with masked passwords:
-   ```
-   ▶  Validating role eligibility: "toolforge_migrator"...
-   ✅ Password updated in transaction for "toolforge_migrator" (masked: ********************)
-   ▶  Validating role eligibility: "toolforge_app"...
-   ✅ Password updated in transaction for "toolforge_app" (masked: ********************)
-   🔒 Credentials written to secure file: /secure/path/staging-credentials.env
-   ```
 
 ---
 
-## 5. Credential Rotation & Emergency Revocation
+## 5. Security Invariants & Policy Specifications
 
-### 5.1 Routine Rotation Procedure
-1. Execute `provision-credentials.js` with `--confirm-provisioning` to generate new passwords.
+### 5.1 Windows NTFS ACL Policy
+- **Parser (`parseWindowsAcl`):** Parses multi-line `icacls` output into discrete `{ principal, permissions }` entries, stripping file path prefixes and filtering summary lines.
+- **Approved Principals Allowlist:**
+  - Executing user (`%USERNAME%` or `DOMAIN\%USERNAME%`)
+  - `NT AUTHORITY\SYSTEM`
+  - `BUILTIN\Administrators`
+- **Mandatory Permissions:** Each approved principal MUST have Full Control `(F)`.
+- **Forbidden Broad Groups:** `Everyone`, `BUILTIN\Users`, `Users`, `Authenticated Users`, `NT AUTHORITY\Authenticated Users` are strictly prohibited.
+- **Unknown Principals:** Any principal not in the approved list is strictly prohibited.
+
+### 5.2 Atomic No-Replace Delivery Invariants
+- Temporary staging file and final destination MUST reside on the same filesystem/directory (`dirname(tempPath) === dirname(outputPath)`).
+- Delivery uses `fs.linkSync(tempPath, outputPath)` failing with `EEXIST` if destination exists.
+- Temporary link is unlinked after destination link is established.
+- Captures `deliveredIno` for identity-tracked rollback cleanup.
+
+### 5.3 Crash Window & Manual Reconciliation Protocol
+Between final credential delivery and database transaction commit:
+- If process termination, power loss, or network sever occurs during `COMMIT`, the credential file exists at `outputPath`, but the commit outcome is ambiguous.
+- **Never Automatically Re-Rotate:** The utility does NOT automatically re-rotate or delete the file upon restart, avoiding permanent lockout or loss of committed passwords.
+- **Operator Runbook:**
+  1. Inspect `outputPath` to retrieve the provisioned passwords.
+  2. Test database login using the provisioned credentials (e.g. `toolforge_migrator`).
+  3. If login succeeds: Commit succeeded. Import credentials into application environment / secrets manager.
+  4. If login fails: Transaction rolled back. Safely remove uncommitted credential file and re-run provisioning with `--confirm-provisioning`.
+
+---
+
+## 6. Credential Rotation & Emergency Revocation
+
+### 6.1 Routine Rotation Procedure
+1. Execute `provision-credentials.js` with `--confirm-provisioning` and `--output-file <new-file>`.
 2. Update the cloud secrets manager with the new `TOOLFORGE_MIGRATOR_DATABASE_URL` and `DATABASE_APP_URL`.
 3. Restart application containers to establish new pool connections with updated credentials.
 
-### 5.2 Emergency Exposure Response
+### 6.2 Emergency Exposure Response
 If a connection string or password is leaked:
 1. Immediately run:
    ```sql

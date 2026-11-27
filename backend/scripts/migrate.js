@@ -82,6 +82,13 @@ export const MIGRATION_ADVISORY_LOCK_KEYS = Object.freeze({
   key2: 808466737,
 })
 
+// Distinct PostgreSQL 32-bit advisory lock key pair for active migration execution serialization:
+// ('TFMG'=0x54464D47=1413893447, '0092'=0x30303932=808466738)
+export const MIGRATION_EXECUTION_LOCK_KEYS = Object.freeze({
+  key1: 1413893447,
+  key2: 808466738,
+})
+
 // Strict query parameter allowlists for staging DATABASE_URLs
 export const ALLOWED_STAGING_SSLMODES = Object.freeze(['require', 'verify-ca', 'verify-full'])
 export const ALLOWED_STAGING_QUERY_PARAMS = Object.freeze([
@@ -300,6 +307,52 @@ export async function releaseMigrationAdvisoryLock(client) {
   if (!unlocked) {
     throw new Error(
       `[CONCURRENCY ERROR] Failed to verify release of ToolForge migration advisory lock (${MIGRATION_ADVISORY_LOCK_KEYS.key1}, ${MIGRATION_ADVISORY_LOCK_KEYS.key2}).`
+    )
+  }
+  return true
+}
+
+/**
+ * Acquires the non-blocking session-level PostgreSQL execution advisory lock on the active
+ * migration execution connection before executing any DDL or tracking queries.
+ * Fails closed with [CONCURRENCY CONFLICT] if another execution session holds the lock.
+ *
+ * Distinct key from MIGRATION_ADVISORY_LOCK_KEYS to ensure database-side execution serialization
+ * even if the coordinator connection drops during an active query.
+ *
+ * @param {import('pg').ClientBase} client
+ * @returns {Promise<boolean>}
+ */
+export async function acquireMigrationExecutionLock(client) {
+  const result = await client.query(
+    'SELECT pg_catalog.pg_try_advisory_lock($1::int4, $2::int4) AS acquired',
+    [MIGRATION_EXECUTION_LOCK_KEYS.key1, MIGRATION_EXECUTION_LOCK_KEYS.key2]
+  )
+  const acquired = result?.rows?.[0]?.acquired === true
+  if (!acquired) {
+    throw new Error(
+      `[CONCURRENCY CONFLICT] Another migration execution connection is actively processing migrations (${MIGRATION_EXECUTION_LOCK_KEYS.key1}, ${MIGRATION_EXECUTION_LOCK_KEYS.key2}). Execution aborted to prevent concurrent schema mutation.`
+    )
+  }
+  return true
+}
+
+/**
+ * Releases the session-level PostgreSQL execution advisory lock held by the current execution session.
+ * Should only be called when `acquireMigrationExecutionLock` returned true.
+ *
+ * @param {import('pg').ClientBase} client
+ * @returns {Promise<boolean>}
+ */
+export async function releaseMigrationExecutionLock(client) {
+  const result = await client.query(
+    'SELECT pg_catalog.pg_advisory_unlock($1::int4, $2::int4) AS unlocked',
+    [MIGRATION_EXECUTION_LOCK_KEYS.key1, MIGRATION_EXECUTION_LOCK_KEYS.key2]
+  )
+  const unlocked = result?.rows?.[0]?.unlocked === true
+  if (!unlocked) {
+    throw new Error(
+      `[CONCURRENCY ERROR] Failed to verify release of ToolForge migration execution lock (${MIGRATION_EXECUTION_LOCK_KEYS.key1}, ${MIGRATION_EXECUTION_LOCK_KEYS.key2}).`
     )
   }
   return true
@@ -1271,15 +1324,20 @@ export async function runMigrations(clientOrOptions = {}, maybeOptions = {}) {
   } = opts
   const { sessionUser, currentUser, currentDatabase } = await verifyExecutionIdentity(client, { isStaging })
 
-  let selfLockAcquired = false
+  let selfCoordinatorLockAcquired = false
+  let executionLockAcquired = false
   let primaryError = null
 
   try {
     if (coordinator) {
       coordinator.assertActive()
     } else {
-      selfLockAcquired = await acquireMigrationAdvisoryLock(client)
+      selfCoordinatorLockAcquired = await acquireMigrationAdvisoryLock(client)
     }
+
+    // Acquire the execution lock on the active migration execution connection
+    // Guarantees database-side serialization for DDL operations even if coordination connection drops mid-flight
+    executionLockAcquired = await acquireMigrationExecutionLock(client)
 
     await ensureMigrationsTable(client, { currentUser })
 
@@ -1408,13 +1466,25 @@ export async function runMigrations(clientOrOptions = {}, maybeOptions = {}) {
     primaryError = err
     throw err
   } finally {
-    if (selfLockAcquired) {
+    if (executionLockAcquired) {
+      try {
+        await releaseMigrationExecutionLock(client)
+      } catch (unlockErr) {
+        const sanitizedUnlock = sanitizeLogString(unlockErr.message || 'Unknown execution unlock error')
+        if (primaryError) {
+          logger(`   ⚠️  Execution advisory lock release failed during error cleanup: ${sanitizedUnlock}`)
+        } else {
+          throw new Error(sanitizedUnlock)
+        }
+      }
+    }
+    if (selfCoordinatorLockAcquired) {
       try {
         await releaseMigrationAdvisoryLock(client)
       } catch (unlockErr) {
-        const sanitizedUnlock = sanitizeLogString(unlockErr.message || 'Unknown unlock error')
+        const sanitizedUnlock = sanitizeLogString(unlockErr.message || 'Unknown coordinator unlock error')
         if (primaryError) {
-          logger(`   ⚠️  Advisory lock release failed during error cleanup: ${sanitizedUnlock}`)
+          logger(`   ⚠️  Coordinator advisory lock release failed during error cleanup: ${sanitizedUnlock}`)
         } else {
           throw new Error(sanitizedUnlock)
         }

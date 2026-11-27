@@ -43,7 +43,7 @@ async function gracefulShutdown(signal) {
 }
 
 // Only start immediately if run directly as the main process
-if (process.argv[1] && process.argv[1].endsWith('executor/index.js')) {
+if (process.argv[1] && (process.argv[1].endsWith('executor/index.js') || process.argv[1].endsWith('executor\\index.js'))) {
   process.on('SIGTERM', () => gracefulShutdown('SIGTERM'))
   process.on('SIGINT', () => gracefulShutdown('SIGINT'))
 

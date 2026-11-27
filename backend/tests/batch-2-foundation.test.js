@@ -31,7 +31,7 @@
  *    - Caller-writable GUC identity trust boundaries.
  */
 
-import { describe, it } from 'node:test'
+import { describe, it, beforeEach } from 'node:test'
 import assert from 'node:assert/strict'
 import fs from 'fs'
 import path from 'path'
@@ -41,6 +41,8 @@ import {
   MIGRATION_REGISTRY,
   MIGRATION_EXECUTION_ROLES,
   MIGRATION_EXIT_CODES,
+  MIGRATION_ADVISORY_LOCK_KEYS,
+  MIGRATION_EXECUTION_LOCK_KEYS,
   MigrationCoordinator,
   getAllowedExecutionRoles,
   classifyMigrationStage,
@@ -50,6 +52,8 @@ import {
   applyMigration,
   runMigrations,
   runCli,
+  acquireMigrationExecutionLock,
+  releaseMigrationExecutionLock,
   PRIMARY_PROJECT_REF,
   STAGING_PROJECT_REF,
   APPROVED_STAGING_HOST,
@@ -58,6 +62,8 @@ import {
 import {
   PROVISIONABLE_ROLES,
   CONFIRMATION_FLAG,
+  APPROVED_WINDOWS_SYSTEM_PRINCIPALS,
+  FORBIDDEN_WINDOWS_GROUPS,
   generateSecurePassword,
   verifyRoleCanBeProvisioned,
   provisionRolePassword,
@@ -65,6 +71,7 @@ import {
   runProvisioningCli,
   configureWindowsAcl,
   verifyWindowsAcl,
+  parseWindowsAcl,
   prepareSecureOutputFile,
   finalizeSecureOutputFile,
   deliverSecureCredentialFile,
@@ -77,9 +84,34 @@ const __dirname = path.dirname(__filename)
 const backendDir = path.resolve(__dirname, '..')
 
 /**
+ * Platform-resilient atomic link helper for offline testing.
+ * Uses fs.linkSync natively; handles sandbox EPERM via COPYFILE_EXCL to preserve atomic no-replace behavior.
+ */
+const safeTestLinkFile = (src, dest) => {
+  try {
+    fs.linkSync(src, dest)
+  } catch (err) {
+    if (err.code === 'EEXIST') throw err
+    if (err.code === 'EPERM') {
+      fs.copyFileSync(src, dest, fs.constants.COPYFILE_EXCL)
+      return
+    }
+    throw err
+  }
+}
+
+/**
  * In-memory Mock PostgreSQL Client for Batch 2 testing.
  */
 class MockBatch2Client {
+  static sharedCoordinatorLock = { isHeld: false, holder: null }
+  static sharedExecutionLock = { isHeld: false, holder: null }
+
+  static resetSharedLocks() {
+    MockBatch2Client.sharedCoordinatorLock = { isHeld: false, holder: null }
+    MockBatch2Client.sharedExecutionLock = { isHeld: false, holder: null }
+  }
+
   constructor(options = {}) {
     this.sessionUser = options.sessionUser ?? 'postgres'
     this.currentUser = options.currentUser ?? this.sessionUser
@@ -101,11 +133,14 @@ class MockBatch2Client {
     this.transactionLog = []
     this.failOnQuery = options.failOnQuery ?? null
     this.onQuery = options.onQuery ?? null
+    this.pendingQueryDeferred = options.pendingQueryDeferred ?? null
+    this.pendingQueryMatch = options.pendingQueryMatch ?? null
     this.roles = options.roles ?? {
       toolforge_migrator: { rolname: 'toolforge_migrator', rolcanlogin: true, rolsuper: false },
       toolforge_app: { rolname: 'toolforge_app', rolcanlogin: true, rolsuper: false },
     }
     this.lockHeld = false
+    this.executionLockHeld = false
     this.eventHandlers = {}
     this.released = false
   }
@@ -123,7 +158,24 @@ class MockBatch2Client {
 
   async query(sql, params = []) {
     const trimmed = sql.trim()
+
+    // Real PostgreSQL connection serialization: queries on the same connection queue behind in-flight queries
+    if (this._activeQueryPromise) {
+      try {
+        await this._activeQueryPromise
+      } catch {}
+    }
+
     this.queries.push({ sql: trimmed, params })
+
+    if (this.pendingQueryDeferred && (!this.pendingQueryMatch || trimmed.includes(this.pendingQueryMatch))) {
+      this._activeQueryPromise = this.pendingQueryDeferred.promise
+      try {
+        await this.pendingQueryDeferred.promise
+      } finally {
+        this._activeQueryPromise = null
+      }
+    }
 
     if (this.onQuery) {
       await this.onQuery(trimmed, params)
@@ -134,11 +186,41 @@ class MockBatch2Client {
     }
 
     if (trimmed.includes('pg_catalog.pg_try_advisory_lock')) {
+      const isExecutionLock = params[1] === MIGRATION_EXECUTION_LOCK_KEYS.key2
+      if (isExecutionLock) {
+        if (MockBatch2Client.sharedExecutionLock.isHeld && MockBatch2Client.sharedExecutionLock.holder !== this) {
+          return { rows: [{ acquired: false }] }
+        }
+        MockBatch2Client.sharedExecutionLock.isHeld = true
+        MockBatch2Client.sharedExecutionLock.holder = this
+        this.executionLockHeld = true
+        return { rows: [{ acquired: true }] }
+      }
+      // Coordinator lock
+      if (MockBatch2Client.sharedCoordinatorLock.isHeld && MockBatch2Client.sharedCoordinatorLock.holder !== this) {
+        return { rows: [{ acquired: false }] }
+      }
+      MockBatch2Client.sharedCoordinatorLock.isHeld = true
+      MockBatch2Client.sharedCoordinatorLock.holder = this
       this.lockHeld = true
       return { rows: [{ acquired: true }] }
     }
 
     if (trimmed.includes('pg_catalog.pg_advisory_unlock')) {
+      const isExecutionLock = params[1] === MIGRATION_EXECUTION_LOCK_KEYS.key2
+      if (isExecutionLock) {
+        if (MockBatch2Client.sharedExecutionLock.holder === this) {
+          MockBatch2Client.sharedExecutionLock.isHeld = false
+          MockBatch2Client.sharedExecutionLock.holder = null
+        }
+        this.executionLockHeld = false
+        return { rows: [{ unlocked: true }] }
+      }
+      // Coordinator lock
+      if (MockBatch2Client.sharedCoordinatorLock.holder === this) {
+        MockBatch2Client.sharedCoordinatorLock.isHeld = false
+        MockBatch2Client.sharedCoordinatorLock.holder = null
+      }
       this.lockHeld = false
       return { rows: [{ unlocked: true }] }
     }
@@ -197,6 +279,10 @@ class MockBatch2Client {
 }
 
 describe('ToolForge Milestone A, Batch 2 & 2.1 — Offline Verification Suite', () => {
+  beforeEach(() => {
+    MockBatch2Client.resetSharedLocks()
+  })
+
   // ── Section 1: M-A.4 Dual-Connection Migration Runner & Lock Coordination ───
   describe('1. M-A.4: Dual-Connection Migration Runner & Lock Coordination', () => {
     it('1.1 resolveMigrationUrls reads TOOLFORGE_BOOTSTRAP_DATABASE_URL and TOOLFORGE_MIGRATOR_DATABASE_URL', () => {
@@ -607,6 +693,173 @@ describe('ToolForge Milestone A, Batch 2 & 2.1 — Offline Verification Suite', 
       assert.equal(exitCode, MIGRATION_EXIT_CODES.FAILURE, 'Must fail with exit code 1')
       assert.equal(migratorClientConnected, false, 'Stage 2 must never be invoked after Stage 1 coordination loss')
     })
+
+    it('1.18 acquireMigrationExecutionLock enforces serialization using MIGRATION_EXECUTION_LOCK_KEYS', async () => {
+      const client1 = new MockBatch2Client()
+      const client2 = new MockBatch2Client()
+
+      const acquired1 = await acquireMigrationExecutionLock(client1)
+      assert.equal(acquired1, true, 'Client 1 must successfully acquire execution advisory lock')
+
+      await assert.rejects(
+        () => acquireMigrationExecutionLock(client2),
+        /\[CONCURRENCY CONFLICT\] Another migration execution connection is actively processing migrations/
+      )
+
+      await releaseMigrationExecutionLock(client1)
+
+      const acquired2 = await acquireMigrationExecutionLock(client2)
+      assert.equal(acquired2, true, 'Client 2 must acquire execution lock after Client 1 releases')
+      await releaseMigrationExecutionLock(client2)
+    })
+
+    it('1.19 true in-flight query serialization: old execution connection holds execution lock during query while coordinator drops, blocking new runner until old query completes and rolls back', async () => {
+      const coordClient = new MockBatch2Client()
+      const coordinator = new MigrationCoordinator()
+
+      await coordinator.acquire('postgresql://postgres:secret@db.staging.supabase.co:5432/postgres', {
+        poolFactory: () => ({
+          connect: async () => coordClient,
+          end: async () => {},
+        }),
+      })
+
+      // Set up deferred promise for client1 to simulate genuinely pending database query
+      let resolveQuery
+      const queryDeferred = {
+        promise: new Promise(resolve => { resolveQuery = resolve }),
+      }
+
+      const client1 = new MockBatch2Client({
+        pendingQueryDeferred: queryDeferred,
+        pendingQueryMatch: 'CREATE TABLE',
+      })
+
+      const client2 = new MockBatch2Client()
+
+      const testMigration = MIGRATION_REGISTRY[0]
+
+      // Start client1 migration execution in background
+      const client1Promise = runMigrations(client1, {
+        migrations: [testMigration],
+        role: 'postgres',
+        coordinator,
+        logger: () => {},
+      })
+
+      // Wait a tick for client1 to acquire execution lock and enter in-flight query
+      await new Promise(r => setTimeout(r, 20))
+      assert.equal(MockBatch2Client.sharedExecutionLock.holder, client1, 'Client 1 must hold the execution advisory lock')
+
+      // Coordinator connection sever occurs while query is still executing on PostgreSQL
+      coordClient.emit('error', new Error('ECONNRESET: coordinator socket dropped'))
+
+      // Coordinator lock is released/lost when coordination connection dropped
+      MockBatch2Client.sharedCoordinatorLock.isHeld = false
+
+      // Client 2 attempts to run migrations immediately
+      // Even if coordinator lock is clear, Client 2 MUST BE BLOCKED by Client 1 holding the execution lock!
+      await assert.rejects(
+        () => runMigrations(client2, {
+          migrations: [testMigration],
+          role: 'postgres',
+          coordinator: null,
+          logger: () => {},
+        }),
+        /\[CONCURRENCY CONFLICT\] Another migration execution connection is actively processing migrations/
+      )
+
+      // Now resolve Client 1's pending query in PostgreSQL
+      resolveQuery()
+
+      // Client 1 finishes and rolls back because coordination was lost
+      await assert.rejects(
+        () => client1Promise,
+        /\[CONCURRENCY ERROR\]/
+      )
+
+      assert.deepEqual(client1.transactionLog, ['BEGIN', 'ROLLBACK'], 'Client 1 must roll back transaction')
+      assert.equal(MockBatch2Client.sharedExecutionLock.isHeld, false, 'Client 1 must release execution lock in finally')
+
+      // Now that Client 1 released execution lock, Client 2 can acquire it and succeed
+      const client2Result = await runMigrations(client2, {
+        migrations: [testMigration],
+        role: 'postgres',
+        coordinator: null,
+        logger: () => {},
+      })
+      assert.deepEqual(client2Result.applied, [testMigration.name])
+    })
+
+    it('1.20 multi-stage role transition preserves lock continuity: coordinator lock held across boundary while execution lock is acquired per stage', async () => {
+      const coordClient = new MockBatch2Client()
+      const coordinator = new MigrationCoordinator()
+
+      await coordinator.acquire('postgresql://postgres:secret@db.staging.supabase.co:5432/postgres', {
+        poolFactory: () => ({
+          connect: async () => coordClient,
+          end: async () => {},
+        }),
+      })
+
+      // Coordinator lock is continuously held
+      assert.equal(coordinator.isHeld, true)
+
+      // Stage 1 execution client
+      const stage1Client = new MockBatch2Client({
+        sessionUser: 'postgres',
+        currentUser: 'postgres',
+        appliedMigrations: [],
+      })
+
+      const stage1Result = await runMigrations({
+        client: stage1Client,
+        migrations: MIGRATION_REGISTRY,
+        coordinator,
+        logger: () => {},
+      })
+
+      assert.equal(stage1Result.haltedAtRoleBoundary, true)
+      assert.equal(MockBatch2Client.sharedExecutionLock.isHeld, false, 'Stage 1 execution lock must be released at boundary')
+      assert.equal(coordinator.isHeld, true, 'Coordinator lock must remain held across role boundary')
+
+      // Stage 2 execution client under toolforge_migrator
+      const stage2Client = new MockBatch2Client({
+        sessionUser: 'toolforge_migrator',
+        currentUser: 'toolforge_migrator',
+        appliedMigrations: stage1Result.applied,
+      })
+
+      const stage2Result = await runMigrations({
+        client: stage2Client,
+        migrations: MIGRATION_REGISTRY,
+        coordinator,
+        logger: () => {},
+      })
+
+      assert.equal(stage2Result.haltedAtRoleBoundary, false)
+      assert.equal(MockBatch2Client.sharedExecutionLock.isHeld, false, 'Stage 2 execution lock released after completion')
+      assert.equal(coordinator.isHeld, true, 'Coordinator lock remained held throughout complete dual-connection run')
+
+      await coordinator.release()
+      assert.equal(coordinator.isHeld, false)
+    })
+
+    it('1.21 runMigrations guarantees execution lock release in finally even on unexpected errors', async () => {
+      const client = new MockBatch2Client({
+        failOnQuery: 'public.schema_migrations',
+      })
+
+      await assert.rejects(
+        () => runMigrations(client, {
+          migrations: MIGRATION_REGISTRY,
+          logger: () => {},
+        }),
+        /Simulated database failure on query: public.schema_migrations/
+      )
+
+      assert.equal(MockBatch2Client.sharedExecutionLock.isHeld, false, 'Execution lock must be released in finally')
+    })
   })
 
   // ── Section 2: M-A.5 Secure Credential Provisioning & Windows ACLs ──────────
@@ -743,6 +996,7 @@ C:\\file.env NT AUTHORITY\\SYSTEM:(I)(F)
         outputPath: outputFile,
         prepareOutputFileFn: mockPrepare,
         finalizeOutputFileFn: finalizeSecureOutputFile,
+        linkFileFn: safeTestLinkFile,
         logger: () => {},
       })
 
@@ -773,6 +1027,7 @@ C:\\file.env NT AUTHORITY\\SYSTEM:(I)(F)
           outputPath: outputFile,
           prepareOutputFileFn: mockPrepare,
           finalizeOutputFileFn: finalizeSecureOutputFile,
+          linkFileFn: safeTestLinkFile,
           logger: () => {},
         }),
         /Simulated database failure on query: ALTER ROLE "toolforge_app"/
@@ -826,7 +1081,7 @@ C:\\file.env NT AUTHORITY\\SYSTEM:(I)(F)
       assert.equal(actionSequence[2].action, 'verifyAcl')
       assert.ok(actionSequence[2].fileSizeAtAclCheck > 0, 'Second verification occurs after secrets are written')
 
-      finalizeSecureOutputFile(tempPath, outputFile)
+      finalizeSecureOutputFile(tempPath, outputFile, { linkFileFn: safeTestLinkFile })
       assert.ok(fs.existsSync(outputFile))
       fs.rmSync(tempDir, { recursive: true, force: true })
     })
@@ -884,6 +1139,7 @@ C:\\file.env NT AUTHORITY\\SYSTEM:(I)(F)
           outputPath: outputFile,
           prepareOutputFileFn: mockPrepare,
           finalizeOutputFileFn: finalizeSecureOutputFile,
+          linkFileFn: safeTestLinkFile,
           logger: () => {},
         }),
         /Simulated database failure on query: ALTER ROLE "toolforge_app"/
@@ -917,6 +1173,7 @@ C:\\file.env NT AUTHORITY\\SYSTEM:(I)(F)
           outputPath: outputFile,
           prepareOutputFileFn: mockPrepare,
           finalizeOutputFileFn: finalizeSecureOutputFile,
+          linkFileFn: safeTestLinkFile,
           logger: (msg) => logs.push(msg),
         }),
         /Simulated database failure on query: COMMIT/
@@ -925,6 +1182,196 @@ C:\\file.env NT AUTHORITY\\SYSTEM:(I)(F)
       assert.ok(fs.existsSync(outputFile), 'Credential file MUST BE PRESERVED on ambiguous commit failure')
       assert.ok(logs.some(l => l.includes('[AMBIGUOUS COMMIT OUTCOME]')), 'Must log ambiguous commit warning')
       assert.ok(logs.some(l => l.includes('Operator Action Required')), 'Must log operator reconciliation guidance')
+
+      fs.rmSync(tempDir, { recursive: true, force: true })
+    })
+
+    it('2.18 parseWindowsAcl extracts discrete ACEs, filters file path prefix and status summaries', () => {
+      const rawOutput = `
+C:\\Users\\ruetk\\AppData\\credentials.env NT AUTHORITY\\SYSTEM:(I)(F)
+                                           BUILTIN\\Administrators:(I)(F)
+                                           RUET\\ruetk:(I)(F)
+
+Successfully processed 1 files; Failed processing 0 files
+`
+      const aces = parseWindowsAcl(rawOutput, 'C:\\Users\\ruetk\\AppData\\credentials.env')
+      assert.equal(aces.length, 3)
+      assert.deepEqual(aces[0], { principal: 'NT AUTHORITY\\SYSTEM', permissions: '(I)(F)' })
+      assert.deepEqual(aces[1], { principal: 'BUILTIN\\Administrators', permissions: '(I)(F)' })
+      assert.deepEqual(aces[2], { principal: 'RUET\\ruetk', permissions: '(I)(F)' })
+    })
+
+    it('2.19 verifyWindowsAcl approves executing user, NT AUTHORITY\\SYSTEM, and BUILTIN\\Administrators with Full Control (F)', () => {
+      const validOutput = () => `
+C:\\test.env NT AUTHORITY\\SYSTEM:(F)
+             BUILTIN\\Administrators:(F)
+             DESKTOP\\ruetk:(F)
+`
+      assert.doesNotThrow(() => {
+        verifyWindowsAcl('C:\\test.env', { username: 'ruetk', execFileFn: validOutput })
+      })
+    })
+
+    it('2.20 verifyWindowsAcl strictly rejects unapproved principals and broad groups', () => {
+      // Unapproved principal
+      const intruderOutput = () => `
+C:\\test.env NT AUTHORITY\\SYSTEM:(F)
+             BUILTIN\\Administrators:(F)
+             CORP\\intruder:(F)
+             ruetk:(F)
+`
+      assert.throws(
+        () => verifyWindowsAcl('C:\\test.env', { username: 'ruetk', execFileFn: intruderOutput }),
+        /Windows file ACL contains unapproved principal "CORP\\intruder"/
+      )
+
+      // Forbidden broad group: Everyone
+      const everyoneOutput = () => `
+C:\\test.env Everyone:(F)
+             ruetk:(F)
+`
+      assert.throws(
+        () => verifyWindowsAcl('C:\\test.env', { username: 'ruetk', execFileFn: everyoneOutput }),
+        /Windows file ACL contains broad access group "Everyone"/
+      )
+
+      // Forbidden broad group: Authenticated Users
+      const authUsersOutput = () => `
+C:\\test.env NT AUTHORITY\\Authenticated Users:(F)
+             ruetk:(F)
+`
+      assert.throws(
+        () => verifyWindowsAcl('C:\\test.env', { username: 'ruetk', execFileFn: authUsersOutput }),
+        /Windows file ACL contains broad access group "NT AUTHORITY\\Authenticated Users"/
+      )
+    })
+
+    it('2.21 verifyWindowsAcl strictly rejects approved principals with less than Full Control (F)', () => {
+      const readOnlyOutput = () => `
+C:\\test.env NT AUTHORITY\\SYSTEM:(RX)
+             BUILTIN\\Administrators:(F)
+             ruetk:(F)
+`
+      assert.throws(
+        () => verifyWindowsAcl('C:\\test.env', { username: 'ruetk', execFileFn: readOnlyOutput }),
+        /Principal "NT AUTHORITY\\SYSTEM" does not have Full Control \(F\) permissions \(found: "\(RX\)"\)/
+      )
+
+      const modifyOnlyUser = () => `
+C:\\test.env NT AUTHORITY\\SYSTEM:(F)
+             BUILTIN\\Administrators:(F)
+             ruetk:(M)
+`
+      assert.throws(
+        () => verifyWindowsAcl('C:\\test.env', { username: 'ruetk', execFileFn: modifyOnlyUser }),
+        /Principal "ruetk" does not have Full Control \(F\) permissions \(found: "\(M\)"\)/
+      )
+    })
+
+    it('2.22 finalizeSecureOutputFile enforces same-directory/same-filesystem boundary', () => {
+      const tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'tf-test-fs-1-'))
+      const otherDir = fs.mkdtempSync(path.join(os.tmpdir(), 'tf-test-fs-2-'))
+      const tempPath = path.join(tempDir, 'temp.tmp')
+      const outputPath = path.join(otherDir, 'output.env')
+      fs.writeFileSync(tempPath, 'SECRET=1\n')
+
+      assert.throws(
+        () => finalizeSecureOutputFile(tempPath, outputPath),
+        /Temporary credential file .* and destination .* must reside in the same directory\/filesystem for atomic delivery/
+      )
+
+      fs.rmSync(tempDir, { recursive: true, force: true })
+      fs.rmSync(otherDir, { recursive: true, force: true })
+    })
+
+    it('2.23 finalizeSecureOutputFile performs atomic no-replace delivery and fails closed with EEXIST if destination exists', () => {
+      const tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'tf-test-atomic-link-'))
+      const tempPath = path.join(tempDir, 'temp.tmp')
+      const outputPath = path.join(tempDir, 'delivered.env')
+
+      fs.writeFileSync(tempPath, 'NEW_SECRET=2\n')
+      fs.writeFileSync(outputPath, 'EXISTING_SECRET=1\n')
+
+      assert.throws(
+        () => finalizeSecureOutputFile(tempPath, outputPath, {
+          linkFileFn: () => {
+            const err = new Error('EEXIST: file already exists')
+            err.code = 'EEXIST'
+            throw err
+          },
+        }),
+        /Credential output file already exists: ".*". Overwriting existing credential files is strictly refused \(atomic no-replace\)/
+      )
+
+      // Verify destination was NOT touched
+      assert.equal(fs.readFileSync(outputPath, 'utf8'), 'EXISTING_SECRET=1\n')
+      // Temp file preserved for inspection
+      assert.equal(fs.existsSync(tempPath), true)
+
+      fs.rmSync(tempDir, { recursive: true, force: true })
+    })
+
+    it('2.24 deliverSecureCredentialFile verifies final permissions on delivered destination file', () => {
+      const tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'tf-test-deliv-verify-'))
+      const outputFile = path.join(tempDir, 'verified.env')
+
+      let verifyCalls = 0
+      const mockExecFile = (cmd, args) => {
+        if (cmd === 'icacls') {
+          if (!args.includes('/grant:r')) {
+            verifyCalls += 1
+          }
+          return `\n${args[0]} NT AUTHORITY\\SYSTEM:(F)\n RUET\\ruetk:(F)\n`
+        }
+        return ''
+      }
+
+      const record = deliverSecureCredentialFile({
+        outputPath: outputFile,
+        content: 'CRED=1\n',
+        execFileFn: mockExecFile,
+        linkFileFn: safeTestLinkFile,
+      })
+
+      assert.ok(record.deliveredIno !== undefined, 'Delivery record must include inode')
+      assert.ok(fs.existsSync(outputFile))
+      assert.ok(verifyCalls >= 2, 'Must verify permissions both on staging temp file and final delivered file')
+
+      fs.rmSync(tempDir, { recursive: true, force: true })
+    })
+
+    it('2.25 provisionCredentials rollback preserves destination file if inode/identity differs from delivered record', async () => {
+      const client = new MockBatch2Client({
+        failOnQuery: 'ALTER ROLE "toolforge_app"',
+      })
+      const tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'tf-test-inode-rollback-'))
+      const outputFile = path.join(tempDir, 'inode_check.env')
+      const logs = []
+
+      // Custom mock delivery function that returns deliveredIno = 999999
+      const mockDelivery = ({ outputPath, content }) => {
+        fs.writeFileSync(outputPath, content)
+        return {
+          outputPath,
+          deliveredIno: 999999, // Intentional mismatch with actual stat.ino
+          deliveredSize: content.length,
+        }
+      }
+
+      await assert.rejects(
+        () => provisionCredentials({
+          client,
+          roles: PROVISIONABLE_ROLES,
+          outputPath: outputFile,
+          deliverOutputFileFn: mockDelivery,
+          logger: (msg) => logs.push(msg),
+        }),
+        /Simulated database failure on query: ALTER ROLE "toolforge_app"/
+      )
+
+      // The file should NOT be deleted because inode mismatched!
+      assert.ok(fs.existsSync(outputFile), 'File with different identity must NOT be blindly deleted')
+      assert.ok(logs.some(l => l.includes('[CLEANUP WARNING]') && l.includes('differs from delivered file')), 'Must log inode mismatch warning')
 
       fs.rmSync(tempDir, { recursive: true, force: true })
     })
