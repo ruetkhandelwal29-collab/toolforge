@@ -846,6 +846,126 @@ describe('Phase 20D.5.1 — Runtime Configuration & Dual-Process Startup', () =>
         process.exit = originalExit
       }
     })
+
+    it('6.6 startServer fails closed before query execution if DATABASE_URL contains primary reference', async () => {
+      let queryCalled = false
+      let poolClosed = false
+
+      const mockPool = {
+        query: async () => {
+          queryCalled = true
+          return { rows: [] }
+        },
+        end: async () => { poolClosed = true },
+      }
+
+      const mockApp = {
+        listen: () => ({ on: () => {}, close: () => {} }),
+      }
+
+      await assert.rejects(
+        () => startServer({
+          env: {
+            NODE_ENV: 'development',
+            DATABASE_URL: 'postgresql://postgres.nqmanahvoxozqkqexdxr:pass@aws-0-ap-northeast-1.pooler.supabase.com:6543/postgres',
+            INTERNAL_RPC_SECRET: 'test-internal-rpc-secret-32-chars-long-abc',
+          },
+          pool: mockPool,
+          app: mockApp,
+          logFn: () => {},
+          errorFn: () => {},
+        }),
+        (err) => {
+          assert.match(err.message, /RUNTIME SAFETY GUARD/)
+          assert.match(err.message, /Primary project reference/)
+          assert.match(err.message, /detected in DATABASE_URL/)
+          assert.ok(!err.message.includes('pass'), 'Credentials must never appear in error')
+          return true
+        }
+      )
+
+      assert.equal(queryCalled, false, 'Database query must NEVER be called when primary ref is detected!')
+      assert.equal(poolClosed, true, 'Pool must be safely closed when startup aborts on primary ref!')
+    })
+
+    it('6.7 startServer fails closed before query execution if DATABASE_APP_URL contains primary reference', async () => {
+      let queryCalled = false
+      let poolClosed = false
+
+      const mockPool = {
+        query: async () => {
+          queryCalled = true
+          return { rows: [] }
+        },
+        end: async () => { poolClosed = true },
+      }
+
+      await assert.rejects(
+        () => startServer({
+          env: {
+            NODE_ENV: 'development',
+            DATABASE_APP_URL: 'postgresql://toolforge_app:supersecret@db.nqmanahvoxozqkqexdxr.supabase.co:5432/postgres',
+            INTERNAL_RPC_SECRET: 'test-internal-rpc-secret-32-chars-long-abc',
+          },
+          pool: mockPool,
+          app: { listen: () => ({ on: () => {}, close: () => {} }) },
+          logFn: () => {},
+          errorFn: () => {},
+        }),
+        (err) => {
+          assert.match(err.message, /detected in DATABASE_APP_URL/)
+          assert.ok(!err.message.includes('supersecret'), 'Credentials must never appear in error')
+          return true
+        }
+      )
+
+      assert.equal(queryCalled, false, 'Database query must NEVER be called when primary ref is detected!')
+      assert.equal(poolClosed, true, 'Pool must be closed!')
+    })
+
+    it('6.8 startServer accepts approved staging reference in startup guard', async () => {
+      let queryCalled = false
+
+      const mockPool = {
+        query: async () => {
+          queryCalled = true
+          return { rows: [{ '?column?': 1 }] }
+        },
+        end: async () => {},
+      }
+
+      const mockClient = {
+        checkHealth: async () => ({ ok: true, service: 'toolforge-executor' }),
+      }
+
+      let listenerOpened = false
+      const mockApp = {
+        listen: (port, cb) => {
+          listenerOpened = true
+          if (cb) cb()
+          return { on: () => {}, close: () => {} }
+        },
+      }
+
+      await startServer({
+        env: {
+          NODE_ENV: 'development',
+          DATABASE_URL: 'postgresql://postgres:pass@db.eprbvagxxbkxwozgedkx.supabase.co:5432/postgres',
+          INTERNAL_RPC_SECRET: 'test-internal-rpc-secret-32-chars-long-abc',
+        },
+        pool: mockPool,
+        app: mockApp,
+        executionClient: mockClient,
+        recoverStaleRuns: async () => 0,
+        recoverStaleToolRuns: async () => 0,
+        recoverAgentRuns: async () => 0,
+        logFn: () => {},
+        errorFn: () => {},
+      })
+
+      assert.equal(queryCalled, true, 'Staging database query should proceed')
+      assert.equal(listenerOpened, true, 'Listener should be opened')
+    })
   })
 
   describe('7. Supervisor Environment & Port Synchronization (dev-runner.js)', () => {

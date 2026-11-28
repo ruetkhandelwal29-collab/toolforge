@@ -24,7 +24,7 @@ import {
   APPROVED_STAGING_REF,
   KNOWN_PRIMARY_REF,
 } from '../src/config/environmentGuard.js'
-import { resolveEnvFilePath, loadEnvironment } from '../src/config/env.js'
+import { resolveEnvFilePath, loadEnvironment, resolveDatabaseUrl } from '../src/config/env.js'
 
 describe('Phase 20B — Critical Environment Isolation & Safety Suite', () => {
 
@@ -268,6 +268,96 @@ describe('Phase 20B — Critical Environment Isolation & Safety Suite', () => {
         assert.ok(!err.message.includes('SUPER_SECRET_PASSWORD_12345'), 'Password must never leak in error message')
         assert.ok(!err.message.includes('SUPER_SECRET'), 'Secrets must never leak in error message')
       }
+    })
+
+    it('10.3 Runtime guard blocks primary project in development mode via DATABASE_URL and identifies variable name', () => {
+      assert.throws(
+        () =>
+          assertRuntimeEnvironmentSafety({
+            NODE_ENV: 'development',
+            DATABASE_URL: `postgresql://postgres.${KNOWN_PRIMARY_REF}:super_secret_pw@aws-0-ap-northeast-1.pooler.supabase.com:6543/postgres`,
+          }),
+        (err) => {
+          assert.match(err.message, /RUNTIME SAFETY GUARD/)
+          assert.match(err.message, /Primary project reference/)
+          assert.match(err.message, /detected in DATABASE_URL/)
+          assert.ok(!err.message.includes('super_secret_pw'), 'Password must never leak in error')
+          assert.ok(!err.message.includes('aws-0-ap-northeast-1'), 'Host must never leak in error')
+          return true
+        }
+      )
+    })
+
+    it('10.4 Runtime guard blocks primary project in development mode via DATABASE_APP_URL and identifies variable name', () => {
+      assert.throws(
+        () =>
+          assertRuntimeEnvironmentSafety({
+            NODE_ENV: 'development',
+            DATABASE_APP_URL: `postgresql://toolforge_app:my_secret_token@db.${KNOWN_PRIMARY_REF}.supabase.co:5432/postgres`,
+          }),
+        (err) => {
+          assert.match(err.message, /RUNTIME SAFETY GUARD/)
+          assert.match(err.message, /Primary project reference/)
+          assert.match(err.message, /detected in DATABASE_APP_URL/)
+          assert.ok(!err.message.includes('my_secret_token'), 'Secret must never leak in error')
+          return true
+        }
+      )
+    })
+
+    it('10.5 Runtime guard blocks primary project in development mode via TOOLFORGE_BOOTSTRAP_DATABASE_URL', () => {
+      assert.throws(
+        () =>
+          assertRuntimeEnvironmentSafety({
+            NODE_ENV: 'development',
+            TOOLFORGE_BOOTSTRAP_DATABASE_URL: `postgresql://postgres:secret@db.${KNOWN_PRIMARY_REF}.supabase.co:5432/postgres`,
+          }),
+        (err) => {
+          assert.match(err.message, /detected in TOOLFORGE_BOOTSTRAP_DATABASE_URL/)
+          assert.ok(!err.message.includes('secret'), 'Credentials must never leak')
+          return true
+        }
+      )
+    })
+
+    it('10.6 Runtime guard blocks primary project in production mode', () => {
+      assert.throws(
+        () =>
+          assertRuntimeEnvironmentSafety({
+            NODE_ENV: 'production',
+            DATABASE_URL: `postgresql://postgres:secret@db.${KNOWN_PRIMARY_REF}.supabase.co:5432/postgres`,
+          }),
+        (err) => {
+          assert.match(err.message, /detected in DATABASE_URL/)
+          return true
+        }
+      )
+    })
+
+    it('10.7 Runtime guard accepts approved staging reference without throwing', () => {
+      const stagingEnv = {
+        NODE_ENV: 'development',
+        DATABASE_URL: `postgresql://postgres:pass@db.${APPROVED_STAGING_REF}.supabase.co:5432/postgres`,
+        SUPABASE_URL: `https://${APPROVED_STAGING_REF}.supabase.co`,
+      }
+      const res = assertRuntimeEnvironmentSafety(stagingEnv)
+      assert.equal(res.valid, true)
+    })
+
+    it('10.8 resolveDatabaseUrl rejects primary project reference fail-closed before pool creation', () => {
+      assert.throws(
+        () =>
+          resolveDatabaseUrl({
+            NODE_ENV: 'development',
+            DATABASE_URL: `postgresql://postgres.${KNOWN_PRIMARY_REF}:pass@aws-0-ap-northeast-1.pooler.supabase.com:6543/postgres`,
+          }),
+        (err) => {
+          assert.match(err.message, /RUNTIME SAFETY GUARD/)
+          assert.match(err.message, /Primary project reference/)
+          assert.match(err.message, /detected in DATABASE_URL/)
+          return true
+        }
+      )
     })
   })
 })

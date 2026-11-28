@@ -141,7 +141,26 @@ export function assertTestEnvironmentSafety(envVars = process.env) {
 }
 
 /**
+ * Candidate environment variable keys that may contain a database connection string or Supabase URL.
+ */
+export const TARGET_DATABASE_URL_KEYS = Object.freeze([
+  'DATABASE_URL',
+  'DATABASE_APP_URL',
+  'TOOLFORGE_BOOTSTRAP_DATABASE_URL',
+  'TOOLFORGE_MIGRATOR_DATABASE_URL',
+  'SUPABASE_URL',
+])
+
+/**
  * Validates backend runtime startup configuration before database connection.
+ *
+ * Invariants:
+ * 1. In every NODE_ENV (development, staging, production, test, etc.), any database or Supabase URL
+ *    containing the primary project reference (KNOWN_PRIMARY_REF) fails closed immediately before
+ *    creating a database pool or executing any query.
+ * 2. The error message explicitly names the offending environment variable without printing its value.
+ * 3. In staging mode, the project reference must strictly match APPROVED_STAGING_REF.
+ * 4. In test mode, delegates to assertTestEnvironmentSafety.
  *
  * @param {Object} [envVars=process.env]
  * @throws {Error}
@@ -150,19 +169,48 @@ export function assertRuntimeEnvironmentSafety(envVars = process.env) {
   const isStaging = envVars.APP_ENV === 'staging' || envVars.NODE_ENV === 'staging'
   const isProd = envVars.NODE_ENV === 'production'
 
-  const supabaseUrl = envVars.SUPABASE_URL || ''
-  const databaseUrl = envVars.DATABASE_URL || ''
-
-  if (isStaging) {
-    const extractedRef = extractSupabaseProjectRef(supabaseUrl)
-    if (extractedRef === KNOWN_PRIMARY_REF || supabaseUrl.includes(KNOWN_PRIMARY_REF) || databaseUrl.includes(KNOWN_PRIMARY_REF)) {
-      throw new Error(
-        `[RUNTIME SAFETY GUARD] Primary project reference ("${KNOWN_PRIMARY_REF}") detected while running in staging mode! Aborting startup.`
-      )
+  // Discover all relevant database / Supabase URL keys in the environment
+  const keysToCheck = new Set(TARGET_DATABASE_URL_KEYS)
+  for (const key of Object.keys(envVars)) {
+    if (
+      /^DATABASE_.*URL$/i.test(key) ||
+      /^TOOLFORGE_.*DATABASE_URL$/i.test(key) ||
+      /^SUPABASE_.*URL$/i.test(key)
+    ) {
+      keysToCheck.add(key)
     }
+  }
+
+  // 1. CRITICAL PRIMARY PROJECT GUARD: In every NODE_ENV, fail closed if ANY database or Supabase URL
+  //    contains the primary project reference. No explicit override exists.
+  for (const key of keysToCheck) {
+    const rawVal = envVars[key]
+    if (typeof rawVal === 'string' && rawVal.trim()) {
+      const extractedRef = extractSupabaseProjectRef(rawVal)
+      if (extractedRef === KNOWN_PRIMARY_REF || rawVal.includes(KNOWN_PRIMARY_REF)) {
+        throw new Error(
+          `[RUNTIME SAFETY GUARD] Critical security violation: Primary project reference ("${KNOWN_PRIMARY_REF}") detected in ${key}! API startup is blocked in ${envVars.NODE_ENV || 'development'} mode to protect the primary project.`
+        )
+      }
+    }
+  }
+
+  // 2. Staging mode invariants: must target approved staging reference
+  if (isStaging) {
+    const supabaseUrl = envVars.SUPABASE_URL || ''
+    const databaseUrl = envVars.DATABASE_URL || ''
+    const extractedRef = extractSupabaseProjectRef(supabaseUrl)
+
     if (extractedRef && extractedRef !== APPROVED_STAGING_REF) {
       throw new Error(
         `[RUNTIME SAFETY GUARD] Staging environment requires reference "${APPROVED_STAGING_REF}", but found "${extractedRef}". Aborting startup.`
+      )
+    }
+
+    const dbRef = extractSupabaseProjectRef(databaseUrl)
+    if (dbRef && dbRef !== APPROVED_STAGING_REF) {
+      throw new Error(
+        `[RUNTIME SAFETY GUARD] Staging environment requires reference "${APPROVED_STAGING_REF}", but found "${dbRef}". Aborting startup.`
       )
     }
   }

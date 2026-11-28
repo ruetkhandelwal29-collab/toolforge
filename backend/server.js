@@ -5,6 +5,7 @@ import { recoverStaleRuns } from './src/services/WorkflowOrchestrator.js'
 import { agentExecutionService } from './src/services/AgentExecutionService.js'
 import { recoverStaleToolRuns } from './src/services/ToolExecutor.js'
 import { executionClient } from './src/services/ExecutionClient.js'
+import { assertRuntimeEnvironmentSafety } from './src/config/environmentGuard.js'
 
 let server = null
 let isShuttingDown = false
@@ -67,6 +68,9 @@ export async function startServer(options = {}) {
   const errorFn = options.errorFn || console.error
 
   try {
+    // 0. Primary project reference guard: fail closed before creating pool or running any query
+    assertRuntimeEnvironmentSafety(currentEnv)
+
     // 1. PostgreSQL connectivity verification
     await currentPool.query('SELECT 1')
     logFn('✅ Database connected')

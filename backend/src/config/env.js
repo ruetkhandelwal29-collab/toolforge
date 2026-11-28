@@ -110,6 +110,10 @@ import {
   isTestExecution,
   DISALLOWED_INSECURE_RPC_SECRETS,
 } from './rpcSecret.js'
+import {
+  KNOWN_PRIMARY_REF,
+  extractSupabaseProjectRef,
+} from './environmentGuard.js'
 
 /**
  * Resolves the database connection string for API runtime execution.
@@ -118,6 +122,7 @@ import {
  * - In staging or production mode, missing DATABASE_APP_URL strictly throws and blocks
  *   silent fallback to the privileged DATABASE_URL.
  * - In local development or unit test mode, fallback is permitted for bootstrap convenience.
+ * - In every mode, fails closed if any connection string targets the primary project reference.
  *
  * @param {Object} [envVars]
  * @param {Object} [options]
@@ -127,6 +132,25 @@ import {
 export function resolveDatabaseUrl(envVars = process.env, { isTest = false } = {}) {
   const isStagingOrProd = envVars.APP_ENV === 'staging' || envVars.NODE_ENV === 'staging' || envVars.NODE_ENV === 'production' || envVars.APP_ENV === 'production'
   const testMode = isTest || envVars.NODE_ENV === 'test' || process.env.NODE_ENV === 'test'
+
+  // Primary project reference guard: fail closed before returning any primary URL
+  if (envVars.DATABASE_APP_URL && typeof envVars.DATABASE_APP_URL === 'string') {
+    const appRef = extractSupabaseProjectRef(envVars.DATABASE_APP_URL)
+    if (appRef === KNOWN_PRIMARY_REF || envVars.DATABASE_APP_URL.includes(KNOWN_PRIMARY_REF)) {
+      throw new Error(
+        `[RUNTIME SAFETY GUARD] Critical security violation: Primary project reference ("${KNOWN_PRIMARY_REF}") detected in DATABASE_APP_URL! API startup is blocked to protect the primary project.`
+      )
+    }
+  }
+
+  if (envVars.DATABASE_URL && typeof envVars.DATABASE_URL === 'string') {
+    const dbRef = extractSupabaseProjectRef(envVars.DATABASE_URL)
+    if (dbRef === KNOWN_PRIMARY_REF || envVars.DATABASE_URL.includes(KNOWN_PRIMARY_REF)) {
+      throw new Error(
+        `[RUNTIME SAFETY GUARD] Critical security violation: Primary project reference ("${KNOWN_PRIMARY_REF}") detected in DATABASE_URL! API startup is blocked to protect the primary project.`
+      )
+    }
+  }
 
   if (envVars.DATABASE_APP_URL && typeof envVars.DATABASE_APP_URL === 'string' && envVars.DATABASE_APP_URL.trim() !== '') {
     return envVars.DATABASE_APP_URL.trim()
@@ -233,6 +257,7 @@ export {
   APPROVED_STAGING_REF,
   KNOWN_PRIMARY_REF,
   APPROVED_STAGING_HOST,
+  TARGET_DATABASE_URL_KEYS,
   extractSupabaseProjectRef,
   assertTestEnvironmentSafety,
   assertRuntimeEnvironmentSafety,
